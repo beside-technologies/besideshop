@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+
+function collectSrcFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectSrcFiles(full));
+    } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+describe('Phase 3 landing page structure and copy standards', () => {
+  it('follows Section 10 section order in HomePage and removes redundant OperatingLayer', () => {
+    const home = fs.readFileSync(path.join(ROOT, 'src/pages/public/HomePage.tsx'), 'utf-8');
+    expect(home).not.toContain('OperatingLayer');
+    expect(fs.existsSync(path.join(ROOT, 'src/components/OperatingLayer.tsx'))).toBe(false);
+
+    const ordered = [
+      '<Hero',
+      '<ProductCatalog',
+      '<HowItWorks',
+      '<WhoWeServe',
+      '<FeeCalculator',
+      '<ComparisonTable',
+      '<FaqSection',
+    ];
+    let prevPos = -1;
+    for (const tag of ordered) {
+      const pos = home.indexOf(tag);
+      expect(pos).toBeGreaterThan(prevPos);
+      prevPos = pos;
+    }
+  });
+
+  it('includes all 5 goods categories with Request this prefill and illustration disclaimer', () => {
+    const goods = fs.readFileSync(path.join(ROOT, 'src/components/ProductCatalog.tsx'), 'utf-8');
+    for (const cat of ['Packaging', 'Food & Hospitality', 'Tech & Gadgets', 'Fashion & Merch', 'Corporate']) {
+      expect(goods).toContain(cat);
+    }
+    expect(goods).toContain('Request this');
+    expect(goods).toContain('Illustrations only.');
+    expect(goods).toContain('useAutoplayTabs');
+  });
+
+  it('includes all 6 animated How It Works steps labelled as illustrations with no visible play/pause controls', () => {
+    const how = fs.readFileSync(path.join(ROOT, 'src/components/HowItWorks.tsx'), 'utf-8');
+    for (const label of ['Request', 'Quote', 'Payment', 'Checks', 'Shipping', 'Delivery']) {
+      expect(how).toContain(`label: '${label}'`);
+    }
+    expect(how).toContain('Illustration only.');
+    expect(how).toContain('HowItWorksScene');
+    expect(how).not.toMatch(/>\s*(Play|Pause)\s*</i);
+  });
+
+  it('uses tabbed audiences with SVG scenes in WhoWeServe and animated figures in FeeCalculator', () => {
+    const who = fs.readFileSync(path.join(ROOT, 'src/components/WhoWeServe.tsx'), 'utf-8');
+    expect(who).toContain('role="tablist"');
+    expect(who).toContain('AudienceScene');
+    expect(who).toContain('Illustration only.');
+
+    const calc = fs.readFileSync(path.join(ROOT, 'src/components/FeeCalculator.tsx'), 'utf-8');
+    expect(calc).toContain('useAnimatedNumber');
+  });
+
+  it('contains zero em dashes and zero banned jargon across src/', () => {
+    const files = collectSrcFiles(path.join(ROOT, 'src'));
+    const bannedJargon = /\b(operating system|telemetry|dossier|horizon|corridor|RFQ)\b/i;
+
+    for (const file of files) {
+      const content = fs.readFileSync(file, 'utf-8');
+      expect(content, `Em dash found in ${file}`).not.toContain('\u2014');
+      expect(content, `Banned jargon found in ${file}`).not.toMatch(bannedJargon);
+    }
+  });
+});

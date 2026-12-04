@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>BesideShop — Product Requirements Document (PRD)</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        @page {
+            size: A4;
+            margin: 18mm 14mm 18mm 14mm;
+            @bottom-right {
+                content: counter(page);
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #1a1a1a;
+            line-height: 1.55;
+            font-size: 11pt;
+            background-color: #ffffff;
+            margin: 0;
+            padding: 0;
+        }
+
+        .cover-page {
+            page-break-after: always;
+            padding: 100px 20px 40px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 800px;
+        }
+
+        .cover-badge {
+            display: inline-block;
+            background: #e6f4ea;
+            color: #137333;
+            font-family: monospace;
+            font-size: 10pt;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 24px;
+        }
+
+        .cover-title {
+            font-size: 34pt;
+            font-weight: 800;
+            color: #111111;
+            line-height: 1.15;
+            margin: 0 0 16px 0;
+        }
+
+        .cover-subtitle {
+            font-size: 15pt;
+            color: #555555;
+            line-height: 1.45;
+            margin-bottom: 40px;
+            max-width: 650px;
+        }
+
+        .cover-meta {
+            border-top: 2px solid #111111;
+            padding-top: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            font-size: 10pt;
+            color: #444444;
+        }
+
+        .cover-meta strong {
+            color: #111111;
+        }
+
+        h1 {
+            font-size: 22pt;
+            font-weight: 800;
+            color: #111111;
+            margin-top: 32px;
+            margin-bottom: 16px;
+            page-break-before: always;
+            border-bottom: 1.5px solid #eaeaea;
+            padding-bottom: 8px;
+        }
+
+        h2 {
+            font-size: 16pt;
+            font-weight: 700;
+            color: #111111;
+            margin-top: 28px;
+            margin-bottom: 12px;
+            page-break-after: avoid;
+        }
+
+        h3 {
+            font-size: 12.5pt;
+            font-weight: 600;
+            color: #222222;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            page-break-after: avoid;
+        }
+
+        h4 {
+            font-size: 11pt;
+            font-weight: 600;
+            color: #333333;
+            margin-top: 14px;
+            margin-bottom: 6px;
+        }
+
+        p {
+            margin-top: 0;
+            margin-bottom: 12px;
+            color: #2e2e2e;
+        }
+
+        ul {
+            margin-top: 0;
+            margin-bottom: 14px;
+            padding-left: 24px;
+        }
+
+        li {
+            margin-bottom: 5px;
+        }
+
+        code {
+            font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            background: #f3f4f6;
+            color: #1e293b;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 9.5pt;
+        }
+
+        pre.code-block {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 12px;
+            overflow-x: auto;
+            font-size: 9.5pt;
+            page-break-inside: avoid;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #e5e7eb;
+            margin: 28px 0;
+        }
+
+        blockquote {
+            border-left: 4px solid #1a1a1a;
+            margin: 16px 0;
+            padding: 8px 16px;
+            background: #f9fafb;
+            color: #374151;
+            font-style: italic;
+        }
+
+        /* Tables */
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0 24px 0;
+            font-size: 9.5pt;
+            page-break-inside: avoid;
+        }
+
+        .doc-table th {
+            background: #f1f5f9;
+            color: #0f172a;
+            text-align: left;
+            padding: 9px 12px;
+            font-weight: 700;
+            border: 1px solid #cbd5e1;
+        }
+
+        .doc-table td {
+            padding: 8px 12px;
+            border: 1px solid #e2e8f0;
+            vertical-align: top;
+        }
+
+        .doc-table tr:nth-child(even) {
+            background: #f8fafc;
+        }
+
+        /* Mermaid Diagrams Container */
+        .mermaid-container {
+            margin: 20px 0 26px 0;
+            padding: 18px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            page-break-inside: avoid;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+
+        .mermaid {
+            width: 100%;
+            text-align: center;
+        }
+
+        .mermaid svg {
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="cover-page">
+        <div>
+            <div class="cover-badge">BESIDESHOP : // ENGINEERING PRD</div>
+            <h1 class="cover-title" style="page-break-before: avoid; border: none;">BesideShop</h1>
+            <div class="cover-subtitle">Product Requirements Document & Technical Architecture for Global Procurement, Custom Manufacturing & Supply Chain Operations</div>
+        </div>
+        <div class="cover-meta">
+            <div>
+                <p><strong>Document Version:</strong> 1.0 (Production Release)</p>
+                <p><strong>Target Platform:</strong> Web & Responsive Mobile Application</p>
+                <p><strong>Status:</strong> Approved for Implementation</p>
+            </div>
+            <div>
+                <p><strong>Core Focus:</strong> Dual Onboarding, RFQ Engine, Quoting & Milestones</p>
+                <p><strong>Markets:</strong> Domestic (NGN) & International (USD)</p>
+                <p><strong>Date:</strong> November 2026</p>
+            </div>
+        </div>
+    </div>
+
+    <h1>BesideShop — Product Requirements Document (PRD)</h1>
+<p><strong>Document Version:</strong> 1.0  
+<strong>Product Name:</strong> BesideShop  
+<strong>Status:</strong> Approved for Implementation  
+<strong>Confidentiality:</strong> Internal / Engineering Architecture</p>
+<hr class="divider"/>
+<h2>Executive Summary & Vision</h2>
+<p><strong>BesideShop</strong> is a digital global procurement, custom manufacturing, and end-to-end supply chain operating platform. It bridges businesses (consumer brands, corporate organizations, hospitality, and retail chains) and individuals (creators, boutique owners, and personal shoppers) with vetted international manufacturers, handling end-to-end sourcing, production coordination, freight/customs clearing, and doorstep fulfillment through a centralized quote-to-order pipeline.</p>
+<h3>Core Value Pillars</h3>
+<li class="ordered"><strong>Zero Factory Friction:</strong> Eliminates the operational complexity of sourcing foreign suppliers, negotiating minimum order quantities (MOQs), and navigating language barriers.</li>
+2. <strong>Consolidated All-Inclusive Quoting:</strong> Delivers transparent, landed-cost quotes itemizing factory manufacturing, setup/tooling, international air/sea freight, port clearance, and local doorstep delivery.
+3. <strong>Structured Dual-Track Workspaces:</strong> Clean separation between frictionless individual accounts and verified corporate entities (with mandatory CAC/TIN validation).
+4. <strong>Transparent Milestones & Contextual Comms:</strong> In-app order progress tracking, photo/inspection proof uploads, and categorized order messaging that eliminates scattered chat threads.
+<hr class="divider"/>
+<h2>1. System Architecture Overview</h2>
+<p>BesideShop is organized as a multi-tier, modular cloud system connecting client web applications, back-office operations, and international logistics.</p>
+
+<div class="mermaid-container"><pre class="mermaid">flowchart TD
+    subgraph ClientLayer["Client Layer (Web & Mobile)"]
+        A1["Individual Account Workspace"]
+        A2["Business Account Workspace"]
+    end
+
+    subgraph AppGateway["API & Authentication Gateway"]
+        B1["Passwordless 6-Digit OTP Auth"]
+        B2["Role-Based Access Control (RBAC)"]
+        B3["Secure HttpOnly Session Store"]
+    end
+
+    subgraph CoreServices["BesideShop Core Services"]
+        C1["KYB Verification Engine (CAC & TIN)"]
+        C2["3-Step Sourcing RFQ Engine"]
+        C3["Quoting & Comparison Service"]
+        C4["Hybrid Payment & Settlement Engine"]
+        C5["Supply Chain Milestone Tracker"]
+        C6["In-App Contextual Messaging Service"]
+    end
+
+    subgraph OperationsPortal["Operations & Admin Desk"]
+        D1["RFQ Sourcing & Supplier Desk"]
+        D2["Multi-Tier Quote Builder"]
+        D3["Payment Proof Audit Queue"]
+        D4["Logistics & Milestone Dispatcher"]
+    end
+
+    subgraph ExternalEcosystem["External Integrations"]
+        E1["Vetted Global Factory Network"]
+        E2["Air & Sea Freight Carriers"]
+        E3["Port Customs & Clearing Agents"]
+        E4["Instant Virtual Accounts (Paystack / Monnify)"]
+        E5["Object Storage (S3 / R2 / Cloud Storage)"]
+    end
+
+    ClientLayer --> AppGateway
+    AppGateway --> CoreServices
+    CoreServices <--> OperationsPortal
+    CoreServices --> ExternalEcosystem
+    OperationsPortal --> ExternalEcosystem</pre></div>
+
+<hr class="divider"/>
+<h2>2. Post-Login UI & Information Architecture (Personal vs. Business)</h2>
+<p>BesideShop implements a clean, productivity-focused application shell with dedicated interface states tailored for Personal and Business profiles.</p>
+
+<div class="mermaid-container"><pre class="mermaid">flowchart TD
+    Login["User Authenticates via Email OTP"] --> WorkspaceCheck{"Active Workspace Type"}
+
+    WorkspaceCheck -- "Personal Profile (INDIVIDUAL)" --> PersonalUI["Personal Workspace UI"]
+    WorkspaceCheck -- "Business Workspace (BUSINESS)" --> BusinessUI["Business Workspace UI"]
+
+    subgraph PersonalUIStructure["Personal Profile Interface"]
+        PersonalUI --> P_Sidebar["Sidebar: Dashboard, Requests, Orders, Messages"]
+        PersonalUI --> P_Dash["Dashboard: Immediate '+ Start a request' Access"]
+        PersonalUI --> P_Gate["No Compliance Blocker — Immediate Sourcing"]
+        PersonalUI --> P_Bill["Invoices Billed to Individual Name"]
+    end
+
+    subgraph BusinessUIStructure["Business Workspace Interface"]
+        BusinessUI --> B_Sidebar["Sidebar: Dashboard, Requests, Orders, Messages + Verification"]
+        BusinessUI --> B_Dash["Dashboard: Prominent Business Verification Alert Card"]
+        BusinessUI --> B_KYBCheck{"KYB Verification Status"}
+        B_KYBCheck -- "Not Started / In Review" --> B_Block["'+ Start a request' Locked with Blocker Card"]
+        B_KYBCheck -- "Approved" --> B_Active["Full Corporate Sourcing Unlocked"]
+        BusinessUI --> B_Bill["Formal B2B Invoices with RC/CAC No. & TIN"]
+    end</pre></div>
+
+<h3>2.1 The Global Shell Layout (<code>app-shell</code>)</h3>
+<ul><li><strong>Left Sidebar (Desktop):</strong></li>
+  </ul>* Brand: BesideShop logo with <code>CUSTOMER PORTAL</code> eyebrow tag.
+  * Active Workspace Switcher Card: Avatar badge, active entity name, type indicator (<code>Personal account</code> vs. <code>Business account</code>), and switcher chevron dropdown.
+  * Primary Action: Full-width dark button <code>+ New request</code>.
+  * Navigation Links:
+    * <code>Dashboard</code> (Grid icon)
+    * <code>Requests</code> (Clipboard icon, with active count badge)
+    * <code>Orders</code> (Package icon)
+    * <code>Messages</code> (Speech bubble icon)
+    <em> <code>Verification</code> (Shield icon — </em>exclusively rendered on Business accounts*)
+  * Bottom Footer: User initials avatar, full name, email address, and sign-out action.
+<ul><li><strong>Top Header:</strong> Clean search bar and notification bell popover.</li>
+<li><strong>Mobile View:</strong> Sticky top header with brand and profile avatar trigger, plus a bottom navigation bar (<code>[Dashboard | Requests | Orders | Messages | Profile]</code>).</li>
+<p></ul>---</p>
+<h2>3. Dual-Track Onboarding & KYB Compliance Lifecycle</h2>
+<p>BesideShop accommodates two distinct customer segments with tailored compliance gates:</p>
+
+<div class="mermaid-container"><pre class="mermaid">stateDiagram-v2
+    [*] --> EmailAuth : User enters email
+    EmailAuth --> OTPVerify : 6-digit verification code sent
+    OTPVerify --> SelectType : Session authenticated
+    
+    state SelectType {
+        [*] --> Choose
+        Choose --> IndividualTrack : Select 'Individual'
+        Choose --> BusinessTrack : Select 'Business'
+    }
+
+    state IndividualTrack {
+        [*] --> EnterPersonalDetails : Full Name, Phone, State/Region
+        EnterPersonalDetails --> PersonalActive : Profile Ready
+        PersonalActive --> [*]
+    }
+
+    state BusinessTrack {
+        [*] --> EnterCompanyDetails : Business Name, Legal Name, Address
+        EnterCompanyDetails --> UploadCAC : Upload CAC Certificate
+        UploadCAC --> EnterTIN : Provide Registered Tax ID (TIN)
+        EnterTIN --> SubmittedForReview : Submit for Admin Audit
+        SubmittedForReview --> UnderReview : Operations Verification
+        UnderReview --> Approved : Compliance Verified
+        UnderReview --> Rejected : Needs Correction
+        Rejected --> UploadCAC : Resubmit Corrected Details
+        Approved --> [*]
+    }
+
+    PersonalActive --> ReadyToSource : Submit RFQ Immediately
+    Approved --> ReadyToSource : Submit Corporate RFQ</pre></div>
+
+<h3>3.1 Individual Onboarding (<code>INDIVIDUAL</code>)</h3>
+<ul><li><strong>Objective:</strong> Frictionless activation under 30 seconds.</li>
+<li><strong>Fields:</strong> Full Name, Email, Phone Number, Country, and State/Region.</li>
+<li><strong>Validation:</strong> Email verification via 6-digit OTP. Zero upfront documentation required.</li>
+<p></ul><h3>3.2 Business Onboarding & KYB Verification (<code>BUSINESS</code>)</h3>
+<ul><li><strong>Objective:</strong> High-trust corporate verification for trade compliance, customs documentation, and formal invoicing.</li>
+<li><strong>Requirements:</strong></li>
+  </ul>1. <strong>Legal Business Name & Trading Name (DBA)</strong>.
+  2. <strong>Corporate Affairs Commission (CAC) Registration Certificate:</strong> Upload file (PDF, PNG, JPG under 5MB).
+  3. <strong>Tax Identification Number (TIN):</strong> Official corporate tax identification number.
+<ul><li><strong>Verification States:</strong></li>
+  </ul>* <code>NOT_STARTED</code>: Yellow dashboard banner prompting submission; request creation disabled.
+  <em> <code>SUBMITTED</code>: Blue info banner stating: </em>"BesideShop is checking your CAC Certificate and TIN."*
+  * <code>APPROVED</code>: Verified badge granted; full corporate procurement privileges enabled.
+  * <code>REJECTED</code>: Alert card providing administrative feedback and a one-click resubmission form.</p>
+<hr class="divider"/>
+<h2>4. The 3-Step Sourcing RFQ Engine</h2>
+<p>The sourcing request engine uses a guided 3-step wizard that ensures clients provide complete manufacturing specifications without requiring prior supply chain expertise.</p>
+
+<div class="mermaid-container"><pre class="mermaid">sequenceDiagram
+    autonumber
+    actor Client as Customer (Personal / Business)
+    participant Wizard as 3-Step RFQ Wizard
+    participant API as BesideShop Core API
+    participant Desk as Sourcing Operations Desk
+    participant Suppliers as Global Factory Network
+
+    Client->>Wizard: Step 1: Enters Products, Quantities, Units & Specs
+    Note over Wizard: Supports '+ Add another item' for multi-product carts
+    Client->>Wizard: Step 2: Enters Currency, Delivery Address, Needed-by Date & Attachments
+    Note over Wizard: Drag & drop up to 20 files (<= 10MB each)
+    Client->>Wizard: Step 3: Reviews summary cards & reads 'What Happens Next'
+    Client->>Wizard: Clicks 'Place request'
+    Wizard->>API: POST /api/v1/requests (Payload: items, destination, assets)
+    API-->>Client: Request Created (#BS-REQ-XXXX)
+    API->>Desk: New Sourcing Ticket Dispatched (Status: SUBMITTED)
+    Desk->>Suppliers: Solicits pricing, MOQs, and lead times
+    Suppliers-->>Desk: Factory quotations & logistics costs returned
+    Desk->>API: Formulates & Publishes Multi-Option Quote (Status: SENT)
+    API-->>Client: Notification: 'Your quote is ready for review'</pre></div>
+
+<h3>Step 1: Products or Materials</h3>
+<em> <strong>Item Description (<code>What is it?</code>):</strong> Free-form plain description (e.g., </em>"250 ml amber glass skincare bottles with pump lids"*).
+<ul><li><strong>Two-Column Input Row:</strong></li>
+  </ul>* <code>Quantity</code>: Numeric spinner input.
+  * <code>Unit (optional)</code>: Text input with suggested examples (<code>pieces</code>, <code>cartons</code>, <code>kg</code>, <code>sets</code>).
+<ul><li><strong>Specifications (optional):</strong> Measurements, Pantone color codes, material thickness/gsm, custom embossing, and packaging finishes.</li>
+<li><strong>Multi-Item Entry:</strong> <code>+ Add another item</code> button allows stacking multiple items in a single RFQ.</li>
+<p></ul><h3>Step 2: Delivery & Supporting Files</h3>
+<em> <strong>Quote Currency:</strong> Dropdown locked to <code>NGN</code> or <code>USD</code> (</em>"Your final quote will use this currency"*).
+<ul><li><strong>Delivery Location:</strong> Text field capturing Street Address, City, State/Province, and Country.</li>
+</ul><em> <strong>Needed by (optional):</strong> Calendar date picker (<code>mm / dd / yyyy</code>) or marked as </em>Flexible*.
+<ul><li><strong>Anything else? (optional):</strong> Textarea for budget constraints, factory origin preferences (e.g., China, Turkey, India), or prior supplier experience.</li>
+<li><strong>Asset Upload Dropzone:</strong> Dashed drag-and-drop container accepting vector designs (<code>.ai</code>, <code>.eps</code>, <code>.pdf</code>), 3D renders, and competitor photos up to 10MB per file (up to 20 files total).</li></p>
+<p></ul><h3>Step 3: Review & Submit</h3>
+<ul><li><strong>Grouped Review Cards:</strong> Segmented preview cards for <code>Products</code> and <code>Delivery & attachments</code>, each featuring a direct <code>Edit</code> shortcut.</li>
+<li><strong>Reassurance Banner:</strong> Pale green callout with monospace header <code>WHAT HAPPENS NEXT</code>:</li>
+  </ul>> <em>"A BesideShop team member reviews your request, sources suitable options, and sends you one clear quote."</em>
+<ul><li><strong>Submission Action:</strong> <code>Place request →</code> triggers instant ticket creation and directs the user to their request timeline.</li></p>
+<p></ul>---</p>
+
+<h3>4.1 The Request Detail View & 10-Step Operational Lifecycle</h3>
+<p>Following request submission, the user is navigated to their active request detail page (<code>/app/requests/:id</code>). This screen acts as the customer's permanent real-time command center.</p>
+
+<div class="mermaid-container"><pre class="mermaid">flowchart TD
+    subgraph Row1["Phase 1: Sourcing, Quoting & Payment Initiation"]
+        S1["Step 1: Request Placed"] --> S2["Step 2: Sourcing started"]
+        S2 --> S3["Step 3: Quote Sent"]
+        S3 --> S4["Step 4: Quote Accepted"]
+        S4 --> S5["Step 5: Payment in review"]
+    end
+
+    subgraph Row2["Phase 2: Settlement, Production & Doorstep Fulfillment"]
+        S5 --> S6["Step 6: Payment confirmed"]
+        S6 --> S7["Step 7: Products Purchased"]
+        S7 --> S8["Step 8: Awaiting Shipment"]
+        S8 --> S9["Step 9: Product Ready for Delivery"]
+        S9 --> S10["Step 10: Delivered"]
+    end</pre></div>
+
+<h4>Screen Layout & Components:</h4>
+<li class="ordered"><strong>Header & Context:</strong></li>
+   * Back button: <code>← All requests</code>.
+   * Action button: <code>Message BesideShop</code> (opens in-app inquiry drawer).
+   * Eyebrow: <code>PROCUREMENT REQUEST</code> (monospace accent).
+   * Reference Number: <code>BS-100028</code> (auto-incrementing ticket ID).
+   * Metadata: Subtitle indicating submission timestamp and user's full name.
+   * Status Pill: <code>● Request Placed</code> (changes dynamically with timeline progression).
+2. <strong>Timeline Card ('Where things stand'):</strong>
+   * Two rows of 5 connected circular milestone steps tracking the complete procurement journey from intake to doorstep.
+3. <strong>Two-Column Lower Workspace:</strong>
+   * <strong>Left Column:</strong>
+     * <strong>Requested Items Card:</strong> Lists each item with a sequential badge (<code>01</code>, <code>02</code>), item description, and units count.
+     * <strong>Attachments Card:</strong> Displays uploaded vector files, images, and mockups with individual file size and download buttons.
+   * <strong>Right Column:</strong>
+     * <strong>Request Details Card:</strong> Delivery destination, needed-by date, and last updated timestamp.
+     <em> <strong>Human-Led Sourcing Reassurance Card:</strong> Highlighting personalized procurement: </em>"A BesideShop team member reads your request and handles supplier communication for you."*
+
+<h2>5. Quoting Engine & Multi-Option Decisioning</h2>
+<p>BesideShop avoids rigid take-it-or-leave-it proposals by empowering the sourcing desk to deliver <strong>competing options</strong> inside a single quote.</p>
+
+<div class="mermaid-container"><pre class="mermaid">flowchart TD
+    Start["Sourcing Desk Receives Factory Data"] --> DraftQuote["Draft Consolidated Quote"]
+    DraftQuote --> PublishQuote["Publish Multi-Option Offer"]
+
+    subgraph MultiOptions["Customer Competing Options"]
+        OptA["Option A: Air Cargo Express<br/>(10-14 Days • Fast Transit)"]
+        OptB["Option B: Sea Freight Economy<br/>(35-45 Days • Lowest Unit Freight)"]
+        OptC["Option C: Higher Volume Tier<br/>(Bulk Run • 20% Discount)"]
+    end
+
+    PublishQuote --> MultiOptions
+    MultiOptions --> CustomerReview["Client Review & Comparison"]
+
+    CustomerReview --> Choice{"Client Decision"}
+    Choice -- "Accept Option" --> OrderCreated["Convert to Order & Issue Payment Docs"]
+    Choice -- "Request Revision" --> ReviseQuote["Send Guidance Feedback to Sourcing Desk"]
+    Choice -- "Decline Offer" --> ClosedQuote["Quote Closed / Analytics Logged"]
+
+    ReviseQuote --> DraftQuote
+    OrderCreated --> Complete["Proceed to Payment & Production"]</pre></div>
+
+<h3>5.1 Multi-Option Structure</h3>
+<em> <strong>Rule:</strong> </em>"Choose one complete offer. Accepting an option closes the others."*
+<ul><li><strong>Option Attributes:</strong></li>
+  </ul><em> Option Title (e.g., </em>Option 1: Air Cargo Express<em> vs. </em>Option 2: Sea Freight Economy*).
+  * Unit Price & Minimum Order Quantity (MOQ).
+  * Production Setup / Tooling Fee (if applicable).
+  * Freight & Customs Clearing Fee.
+  * BesideShop Procurement Service Fee.
+  * Estimated Production Lead Time & Shipping Transit Days.
+  * Quote Expiration Countdown Timer (defaults to 7–14 days).
+<h3>5.2 Customer Action Outcomes</h3>
+<li class="ordered"><strong>Accept & Create Order:</strong> Formulates the binding commercial order and transitions to payment instructions. No automatic card charge occurs.</li>
+2. <strong>Send Change Request:</strong> Opens a guidance modal allowing the customer to specify changes (<em>"What should we change? Give the team clear guidance for the next revision"</em>).
+3. <strong>Decline Quote:</strong> Closes the quote with feedback for analytics.
+<hr class="divider"/>
+<h2>6. Payment Processing & Hybrid Settlement</h2>
+<p>BesideShop provides a dual-rail payment engine optimized for emerging market procurement:</p>
+
+<div class="mermaid-container"><pre class="mermaid">flowchart TD
+    OrderInit["Order Created (#BS-ORD-XXXX)"] --> PaymentChoice{"Order Value & Payment Method"}
+
+    PaymentChoice -- "Standard Orders (<= ₦2M)" --> AutoRail["Instant Dynamic Virtual Account"]
+    AutoRail --> TransferNGN["Customer Transfers NGN via Mobile Banking"]
+    TransferNGN --> WebhookListen["Payment Gateway Webhook (Paystack / Monnify)"]
+    WebhookListen --> InstantConfirm["Instant Order Confirmation (Zero Admin Delay)"]
+
+    PaymentChoice -- "High-Value B2B / FX Wire (> ₦2M or USD)" --> ManualRail["Dedicated Corporate Bank Account Details"]
+    ManualRail --> WireExecute["Client Completes Bank Wire / Domiciliary Transfer"]
+    WireExecute --> UploadPOP["Client Uploads Proof of Payment (Receipt <= 5MB)"]
+    UploadPOP --> AdminAudit["Admin Audit Queue (Status: PENDING_REVIEW)"]
+    AdminAudit --> ValidateFunds{"Funds Cleared in Account?"}
+    ValidateFunds -- Yes --> ManualConfirm["Admin Confirms Payment (Status: CONFIRMED)"]
+    ValidateFunds -- No --> RequestProof["Request Valid Bank Reference"]
+
+    InstantConfirm --> IssueDocs["Generate Official Commercial Invoice & Payment Receipt"]
+    ManualConfirm --> IssueDocs
+    IssueDocs --> ProductionDispatch["Trigger Factory Production & Sourcing"]</pre></div>
+
+<h3>6.1 Payment Rails Specification</h3>
+<li class="ordered"><strong>Instant Virtual Accounts (Automated Settlement):</strong></li>
+   * Generates a dedicated virtual account number per order via integrated payment gateways (Paystack / Monnify).
+   * Automatically confirmed via secure webhooks upon receipt of funds.
+2. <strong>Corporate Wire & Proof of Payment (Manual Reconciliation):</strong>
+   * Displays full corporate banking credentials: Bank Name, Account Name, Account Number, SWIFT/BIC, IBAN, Sort Code, and Currency.
+   * Client submits receipt via modal: Amount Transferred, Transfer Date, Bank Reference Number, and Receipt Attachment under 5MB.
+   * Operations team verifies incoming funds and marks as <code>CONFIRMED</code>.
+<hr class="divider"/>
+<h2>7. Supply Chain Tracking & Order Milestones</h2>
+<p>Following payment confirmation, BesideShop eliminates buyer anxiety through an interactive, visual milestone pipeline.</p>
+
+<div class="mermaid-container"><pre class="mermaid">flowchart LR
+    M1["1. Sampling & Proofing"] --> M2["2. Mass Production"]
+    M2 --> M3["3. Quality Inspection (QA)"]
+    M3 --> M4["4. International Freight"]
+    M4 --> M5["5. Port Customs Clearing"]
+    M5 --> M6["6. Doorstep Last-Mile Delivery"]</pre></div>
+
+<table class="doc-table"><thead><tr><th>Milestone Stage</th><th>Real-World Operational Event</th><th>Customer Deliverable / Visual Evidence</th></tr></thead><tbody><tr><td><strong>1. Sampling & Proofing</strong></td><td>Factory creates physical pre-production prototype.</td><td>High-resolution photos & video clips uploaded for customer sign-off.</td></tr><tr><td><strong>2. Mass Production</strong></td><td>Factory runs bulk manufacturing run.</td><td>Progress completion bar (%) with factory floor snapshots.</td></tr><tr><td><strong>3. Quality Assurance (QA)</strong></td><td>BesideShop inspectors examine physical goods.</td><td>Inspection report covering dimensions, weight, stress tests, and packaging.</td></tr><tr><td><strong>4. International Freight</strong></td><td>Cargo boarded onto aircraft or container vessel.</td><td>Vessel/flight tracking number, port of departure, and estimated transit days.</td></tr><tr><td><strong>5. Customs Clearing</strong></td><td>Cargo lands at destination port of entry.</td><td>Status badge: <em>At Port of Entry</em> $ightarrow$ <em>Customs Duties Settled</em> $ightarrow$ <em>Cleared</em>.</td></tr><tr><td><strong>6. Doorstep Delivery</strong></td><td>Local logistics partner receives shipment.</td><td>Dispatch courier contact, delivery pin confirmation, and digital signature.</td></tr></tbody></table>
+<h3>7.1 Contextual In-App Order Messaging</h3>
+Every order contains an embedded communication thread categorized by operational topic:
+<ul><li>Categories: <code>General Inquiry</code>, <code>Production Delay</code>, <code>Price Adjustment</code>, <code>Shipping & Delivery</code>.</li>
+<li>Direct real-time connection to the assigned BesideShop procurement manager.</li>
+<p></ul>---</p>
+<h2>8. Pricing & Service Fee Model</h2>
+<p>BesideShop adopts a transparent, volume-based procurement fee structure in Nigerian Naira (NGN) based on the <strong>Total Product Value (TPV)</strong> of the order.</p>
+<p>$$\text{Total Landed Cost} = \text{Product Value} + \text{BesideShop Service Fee} + \text{Freight} + \text{Customs} + \text{Local Delivery}$$</p>
+<table class="doc-table"><thead><tr><th>Total Product Value (NGN)</th><th>BesideShop Service Fee (NGN)</th><th>Effective Fee Rate (%)</th></tr></thead><tbody><tr><td><strong>₦10,000 – ₦100,000</strong></td><td>₦10,000</td><td>10.0% – 100% (Base minimum)</td></tr><tr><td><strong>₦100,001 – ₦1,000,000</strong></td><td>₦25,000</td><td>2.5% – 25.0%</td></tr><tr><td><strong>₦1,000,001 – ₦3,000,000</strong></td><td>₦50,000</td><td>1.67% – 5.0%</td></tr><tr><td><strong>₦3,000,001 – ₦5,000,000</strong></td><td>₦100,000</td><td>2.0% – 3.3%</td></tr><tr><td><strong>₦5,000,001 – ₦10,000,000</strong></td><td>₦150,000</td><td>1.5% – 3.0%</td></tr><tr><td><strong>₦10,000,001 – ₦50,000,000</strong></td><td>₦200,000</td><td>0.4% – 2.0%</td></tr><tr><td><strong>₦50,000,001 – ₦100,000,000</strong></td><td>₦250,000</td><td>0.25% – 0.5%</td></tr><tr><td><strong>₦100,000,001 – ₦150,000,000</strong></td><td>₦300,000</td><td>0.2% – 0.3%</td></tr><tr><td><strong>₦150,000,001 – ₦250,000,000</strong></td><td>₦350,000 – ₦400,000</td><td>0.16% – 0.23%</td></tr><tr><td><strong>> ₦250,000,000</strong></td><td>Custom Enterprise Retainer / 0.15%</td><td>Enterprise Terms</td></tr></tbody></table>
+<hr class="divider"/>
+<h2>9. Relational Database Architecture (Core ERD)</h2>
+<p>BesideShop is backed by a relational schema built for multi-tenancy, auditability, and quote versioning.</p>
+
+<div class="mermaid-container"><pre class="mermaid">erDiagram
+    USERS ||--o{ ORGANIZATIONS : owns_or_belongs
+    USERS ||--o{ RFQS : submits
+    ORGANIZATIONS ||--o{ RFQS : submits_corporate
+    RFQS ||--|{ RFQ_ITEMS : contains
+    RFQS ||--o{ RFQ_ATTACHMENTS : includes
+    RFQS ||--o{ QUOTES : generates
+    QUOTES ||--|{ QUOTE_OPTIONS : offers
+    QUOTE_OPTIONS ||--o{ ORDERS : converts_to
+    ORDERS ||--o{ PAYMENTS : funded_by
+    ORDERS ||--o{ ORDER_MILESTONES : tracks
+    ORDERS ||--o{ SHIPMENTS : fulfilled_via
+    ORDERS ||--o{ ORDER_MESSAGES : records
+
+    USERS {
+        uuid id PK
+        string email
+        string full_name
+        string phone_number
+        string account_type
+        boolean is_verified
+        timestamp created_at
+    }
+
+    ORGANIZATIONS {
+        uuid id PK
+        uuid owner_user_id FK
+        string legal_name
+        string trading_name
+        string registration_number
+        string tax_id
+        string cac_document_url
+        string kyb_status
+        timestamp verified_at
+    }
+
+    RFQS {
+        uuid id PK
+        string rfq_number
+        uuid user_id FK
+        uuid organization_id FK
+        string quote_currency
+        string delivery_location
+        date needed_by
+        text notes
+        string status
+        timestamp created_at
+    }
+
+    RFQ_ITEMS {
+        uuid id PK
+        uuid rfq_id FK
+        text description
+        integer quantity
+        string unit
+        text specifications
+    }
+
+    QUOTES {
+        uuid id PK
+        string quote_number
+        uuid rfq_id FK
+        string status
+        timestamp valid_until
+        uuid created_by_admin_id FK
+    }
+
+    QUOTE_OPTIONS {
+        uuid id PK
+        uuid quote_id FK
+        string title
+        decimal unit_price
+        decimal tooling_fee
+        decimal freight_cost
+        decimal customs_duty
+        decimal service_fee
+        decimal total_amount
+        integer lead_time_days
+        boolean is_selected
+    }
+
+    ORDERS {
+        uuid id PK
+        string order_number
+        uuid quote_id FK
+        uuid selected_option_id FK
+        decimal total_amount
+        decimal amount_paid
+        string status
+        timestamp confirmed_at
+    }
+
+    PAYMENTS {
+        uuid id PK
+        uuid order_id FK
+        string payment_method
+        decimal amount
+        string currency
+        string status
+        string bank_reference
+        string receipt_url
+        timestamp confirmed_at
+    }
+
+    ORDER_MILESTONES {
+        uuid id PK
+        uuid order_id FK
+        string stage
+        string title
+        text description
+        json media_urls
+        string status
+        timestamp completed_at
+    }</pre></div>
+
+<hr class="divider"/>
+<h2>10. Technical Stack & Engineering Specifications</h2>
+<ul><li><strong>Frontend:</strong> Next.js 14+ (App Router), TypeScript, Tailwind CSS, Lucide Icons, TanStack Query.</li>
+<li><strong>Backend:</strong> Node.js (TypeScript) / Next.js Server Actions & API Routes, Zod schema validation.</li>
+<li><strong>Database & ORM:</strong> PostgreSQL with Prisma ORM (or Supabase Postgres with Row-Level Security).</li>
+<li><strong>Storage:</strong> Cloudflare R2 / AWS S3 for secure file uploads (CAC documents, artwork files, payment receipts).</li>
+<li><strong>Payment Rails:</strong> Paystack / Monnify (Instant Dynamic Virtual Accounts for NGN) + Corporate Bank Wire manual reconciliation.</li>
+<li><strong>Email & SMS:</strong> Resend for passwordless 6-digit OTP delivery; Termii for automated WhatsApp/SMS dispatch notifications.</li>
+</ul>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            },
+            securityLevel: 'loose'
+        });
+    </script>
+</body>
+</html>

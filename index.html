@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/brand/besideshop-a-bag-icon.svg" />
+    <title>BesideShop by BesideBanq - Managed Sourcing for Nigeria</title>
+    <meta
+      name="description"
+      content="Managed international sourcing, itemised quoting, production checks, shipping, and delivery for Nigerian businesses and individuals. Part of BesideBanq."
+    />
+    <script>
+      (function () {
+        var pref = 'auto';
+        try {
+          var stored = localStorage.getItem('besideshop_theme');
+          if (stored === 'light' || stored === 'dark' || stored === 'auto') {
+            pref = stored;
+          }
+        } catch (e) {}
+        var isDark =
+          pref === 'dark' ||
+          (pref === 'auto' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var mode = isDark ? 'dark' : 'light';
+        document.documentElement.dataset.theme = mode;
+        document.documentElement.dataset.themePref = pref;
+        document.documentElement.style.colorScheme = mode;
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&family=Titillium+Web:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-bg text-ink antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
