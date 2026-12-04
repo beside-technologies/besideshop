@@ -29,8 +29,8 @@ export const RequireAuth: React.FC<{
       <div className="min-h-screen bg-surface-soft text-ink flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-lg">
           <ErrorState
-            title="Authentication service not configured"
-            description="Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.local to connect BesideShop authentication."
+            title="Portal temporarily unavailable"
+            description="We could not connect to the authentication service right now. Please refresh in a moment or write to sales@besideshop.org."
           />
         </div>
       </div>
@@ -63,8 +63,8 @@ export const RequireStaff: React.FC<{ children: React.ReactNode }> = ({ children
       <div className="min-h-screen bg-surface-soft text-ink flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-lg">
           <ErrorState
-            title="Admin authentication unavailable"
-            description="Supabase client keys are not configured in this environment."
+            title="Admin console temporarily unavailable"
+            description="We could not connect to the authentication service right now. Please refresh in a moment."
           />
         </div>
       </div>

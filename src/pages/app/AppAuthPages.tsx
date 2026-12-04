@@ -230,8 +230,8 @@ export const SignInPage: React.FC = () => {
     >
       {!configured ? (
         <ErrorState
-          title="Authentication unavailable"
-          description="Supabase environment variables are missing. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.local."
+          title="Sign-in temporarily unavailable"
+          description="We could not connect to the sign-in service right now. Please try again shortly or write to sales@besideshop.org."
         />
       ) : (
         <div className="space-y-5">
@@ -574,8 +574,8 @@ export const VerifyCodePage: React.FC = () => {
     >
       {!configured ? (
         <ErrorState
-          title="Authentication unavailable"
-          description="Supabase environment variables are missing in this environment."
+          title="Sign-in temporarily unavailable"
+          description="We could not connect to the verification service right now. Please try again shortly or write to sales@besideshop.org."
         />
       ) : (
         <form onSubmit={handleVerify} className="space-y-4" noValidate>
