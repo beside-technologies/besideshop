@@ -1,0 +1,179 @@
+import { StaffRole } from './database.types.ts';
+
+export type AdminPermission =
+  | 'requests:read'
+  | 'requests:manage'
+  | 'quotes:manage'
+  | 'orders:read'
+  | 'orders:manage_fulfilment'
+  | 'payments:read'
+  | 'payments:confirm'
+  | 'payment_accounts:read'
+  | 'payment_accounts:manage'
+  | 'invoices:issue'
+  | 'kyb:read'
+  | 'kyb:review'
+  | 'suppliers:read'
+  | 'suppliers:manage'
+  | 'pricing:read'
+  | 'pricing:manage'
+  | 'staff:read'
+  | 'staff:manage'
+  | 'audit:read'
+  | 'messages:reply';
+
+export interface StaffRoleDefinition {
+  role: StaffRole;
+  label: string;
+  summary: string;
+  permissions: readonly AdminPermission[];
+}
+
+// Mirrors Postgres RLS and SECURITY DEFINER RBAC checks in migrations 0002 & 0004 1:1.
+export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
+  owner: {
+    role: 'owner',
+    label: 'Owner',
+    summary: 'Full operational and security control, including managing staff roles and settlement bank accounts.',
+    permissions: [
+      'requests:read',
+      'requests:manage',
+      'quotes:manage',
+      'orders:read',
+      'orders:manage_fulfilment',
+      'payments:read',
+      'payments:confirm',
+      'payment_accounts:read',
+      'payment_accounts:manage',
+      'invoices:issue',
+      'kyb:read',
+      'kyb:review',
+      'suppliers:read',
+      'suppliers:manage',
+      'pricing:read',
+      'pricing:manage',
+      'staff:read',
+      'staff:manage',
+      'audit:read',
+      'messages:reply',
+    ],
+  },
+  admin: {
+    role: 'admin',
+    label: 'Operations Admin',
+    summary: 'Manages daily operations, pricing tiers, suppliers, payments, and KYB without staff-role or bank-account escalation.',
+    permissions: [
+      'requests:read',
+      'requests:manage',
+      'quotes:manage',
+      'orders:read',
+      'orders:manage_fulfilment',
+      'payments:read',
+      'payments:confirm',
+      'payment_accounts:read',
+      'invoices:issue',
+      'kyb:read',
+      'kyb:review',
+      'suppliers:read',
+      'suppliers:manage',
+      'pricing:read',
+      'pricing:manage',
+      'staff:read',
+      'audit:read',
+      'messages:reply',
+    ],
+  },
+  sourcing_agent: {
+    role: 'sourcing_agent',
+    label: 'Sourcing Agent',
+    summary: 'Handles requests, suppliers, quotes, sample approvals, inspection uploads, and order milestones.',
+    permissions: [
+      'requests:read',
+      'requests:manage',
+      'quotes:manage',
+      'orders:read',
+      'orders:manage_fulfilment',
+      'suppliers:read',
+      'suppliers:manage',
+      'pricing:read',
+      'staff:read',
+      'messages:reply',
+    ],
+  },
+  finance: {
+    role: 'finance',
+    label: 'Finance Officer',
+    summary: 'Verifies bank transfer proofs, confirms cleared funds, issues invoices/receipts, and views active settlement accounts.',
+    permissions: [
+      'requests:read',
+      'orders:read',
+      'payments:read',
+      'payments:confirm',
+      'payment_accounts:read',
+      'invoices:issue',
+      'kyb:read',
+      'suppliers:read',
+      'pricing:read',
+      'staff:read',
+      'audit:read',
+      'messages:reply',
+    ],
+  },
+  compliance: {
+    role: 'compliance',
+    label: 'Compliance Officer',
+    summary: 'Reviews CAC and TIN business verification submissions and inspects audit logs.',
+    permissions: [
+      'requests:read',
+      'orders:read',
+      'kyb:read',
+      'kyb:review',
+      'pricing:read',
+      'staff:read',
+      'audit:read',
+      'messages:reply',
+    ],
+  },
+  support: {
+    role: 'support',
+    label: 'Customer Support',
+    summary: 'Views customer requests and orders and replies to messages without modifying prices, payments, or roles.',
+    permissions: [
+      'requests:read',
+      'orders:read',
+      'pricing:read',
+      'staff:read',
+      'messages:reply',
+    ],
+  },
+};
+
+export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
+  '/admin': 'requests:read',
+  '/admin/orders': 'orders:read',
+  '/admin/payments': 'payments:read',
+  '/admin/verifications': 'kyb:read',
+  '/admin/suppliers': 'suppliers:read',
+  '/admin/pricing': 'pricing:read',
+  '/admin/staff': 'staff:read',
+  '/admin/audit-log': 'audit:read',
+};
+
+export function hasAdminPermission(
+  role: StaffRole | null | undefined,
+  permission: AdminPermission
+): boolean {
+  if (!role) return false;
+  const def = STAFF_ROLE_DEFINITIONS[role];
+  if (!def) return false;
+  return def.permissions.includes(permission);
+}
+
+export function canAccessAdminRoute(
+  role: StaffRole | null | undefined,
+  routePath: string
+): boolean {
+  const required = ADMIN_ROUTE_PERMISSIONS[routePath];
+  if (!required) return false;
+  return hasAdminPermission(role, required);
+}

@@ -1,6 +1,8 @@
 import React from 'react';
 import { EmptyState } from '../../components/ui/StateBlock.tsx';
+import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
 import { SERVICE_FEE_TIERS, formatNaira } from '../../lib/pricing.ts';
+import { STAFF_ROLE_DEFINITIONS } from '../../lib/rbac.ts';
 
 export const AdminQueuePage: React.FC = () => (
   <div className="space-y-6">
@@ -10,7 +12,7 @@ export const AdminQueuePage: React.FC = () => (
     </div>
     <EmptyState
       title="No incoming requests loaded"
-      description="Live customer requests and the quote builder connect once Supabase database and staff RLS policies are deployed in Phases 4 to 7."
+      description="Live customer requests and the quote builder connect once Supabase auth and request endpoints are wired in Phases 5 to 7."
     />
   </div>
 );
@@ -23,7 +25,7 @@ export const AdminOrdersPage: React.FC = () => (
     </div>
     <EmptyState
       title="No active orders loaded"
-      description="Accepted customer orders and milestone evidence uploads connect in Phases 8 and 9."
+      description="Accepted customer orders and Cloudinary private evidence uploads connect in Phases 8 and 9."
     />
   </div>
 );
@@ -32,7 +34,7 @@ export const AdminPaymentsPage: React.FC = () => (
   <div className="space-y-6">
     <div>
       <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Payment review</h1>
-      <p className="text-sm text-ink-muted mt-1">Verify customer bank transfer proofs against cleared bank statements before confirming paid status.</p>
+      <p className="text-sm text-ink-muted mt-1">Verify customer bank transfer proofs against cleared bank statements before confirming paid status. Restricted by RBAC to Owner, Admin, and Finance roles.</p>
     </div>
     <EmptyState
       title="No pending payment proofs"
@@ -45,7 +47,7 @@ export const AdminVerificationsPage: React.FC = () => (
   <div className="space-y-6">
     <div>
       <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Business verification review</h1>
-      <p className="text-sm text-ink-muted mt-1">Review CAC and TIN submissions for organisations requesting tax invoices or credit.</p>
+      <p className="text-sm text-ink-muted mt-1">Review CAC and TIN submissions for organisations requesting tax invoices or credit. Restricted by RBAC to Owner, Admin, and Compliance roles.</p>
     </div>
     <EmptyState
       title="No verification submissions"
@@ -58,11 +60,11 @@ export const AdminSuppliersPage: React.FC = () => (
   <div className="space-y-6">
     <div>
       <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Suppliers (Staff only)</h1>
-      <p className="text-sm text-ink-muted mt-1">Internal directory of international supplier partners and cost notes.</p>
+      <p className="text-sm text-ink-muted mt-1">Internal directory of international supplier partners and cost notes protected by staff-only Postgres RLS.</p>
     </div>
     <EmptyState
-      title="Supplier directory not connected yet"
-      description="Staff-only supplier records protected by row-level security connect in Phase 4."
+      title="Supplier directory ready in Postgres"
+      description="Staff CRUD screens for the suppliers and supplier_quote_costs tables connect once sign-in goes live in Phase 5."
     />
   </div>
 );
@@ -71,7 +73,7 @@ export const AdminPricingPage: React.FC = () => (
   <div className="space-y-6">
     <div>
       <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Pricing settings</h1>
-      <p className="text-sm text-ink-muted mt-1">Published service fee schedule in Nigerian Naira. Editable via the pricing_tiers table once connected.</p>
+      <p className="text-sm text-ink-muted mt-1">Published service fee schedule in Nigerian Naira. Editable in Postgres by Owner and Operations Admin roles only.</p>
     </div>
     <div className="bg-surface rounded-xl border border-line overflow-hidden">
       <table className="w-full text-left border-collapse text-sm">
@@ -96,28 +98,55 @@ export const AdminPricingPage: React.FC = () => (
   </div>
 );
 
-export const AdminStaffPage: React.FC = () => (
-  <div className="space-y-6">
-    <div>
-      <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Staff roles</h1>
-      <p className="text-sm text-ink-muted mt-1">Staff access is granted only by an owner row in the staff table.</p>
+export const AdminStaffPage: React.FC = () => {
+  const roles = Object.values(STAFF_ROLE_DEFINITIONS);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Staff roles & RBAC</h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Staff permissions are enforced directly in Postgres Row-Level Security and server RPCs. Only an active Owner can grant, change, or revoke staff roles.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {roles.map((item) => (
+          <div key={item.role} className="bg-surface rounded-xl border border-line p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink">{item.label}</h2>
+              <StatusBadge
+                tone={item.role === 'owner' ? 'danger' : item.role === 'admin' ? 'warning' : 'info'}
+                label={item.role}
+              />
+            </div>
+            <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">{item.summary}</p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {item.permissions.map((perm) => (
+                <span
+                  key={perm}
+                  className="px-2 py-0.5 rounded-lg bg-surface-soft border border-line text-[11px] font-mono text-ink-muted"
+                >
+                  {perm}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
-    <EmptyState
-      title="Staff management connects in Phase 5"
-      description="Role-based access controls and staff invitations are managed server-side."
-    />
-  </div>
-);
+  );
+};
 
 export const AdminAuditLogPage: React.FC = () => (
   <div className="space-y-6">
     <div>
       <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Audit log</h1>
-      <p className="text-sm text-ink-muted mt-1">Immutable log of quote revisions, payment confirmations, and status updates.</p>
+      <p className="text-sm text-ink-muted mt-1">Strictly append-only log of quote acceptances, payment confirmations, KYB decisions, and staff role changes. Readable by Owner, Admin, Finance, and Compliance.</p>
     </div>
     <EmptyState
-      title="No audit events recorded"
-      description="Database triggers and staff action logs connect in Phase 4."
+      title="No audit events loaded yet"
+      description="Database triggers and staff action logs populate automatically once live sessions connect in Phase 5."
     />
   </div>
 );

@@ -1,0 +1,212 @@
+export type StaffRole =
+  | 'owner'
+  | 'admin'
+  | 'sourcing_agent'
+  | 'finance'
+  | 'compliance'
+  | 'support';
+
+export type AccountType = 'individual' | 'business';
+export type KybStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+
+export type RequestStatus = 'submitted' | 'sourcing' | 'quoted' | 'accepted' | 'closed';
+
+export type QuoteStatus =
+  | 'draft'
+  | 'sent'
+  | 'changes_requested'
+  | 'accepted'
+  | 'declined'
+  | 'expired';
+
+export type OrderStatus =
+  | 'awaiting_payment'
+  | 'payment_review'
+  | 'paid'
+  | 'purchasing'
+  | 'sample_approval'
+  | 'production'
+  | 'inspection'
+  | 'shipping'
+  | 'customs'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled'
+  | 'disputed';
+
+export type PaymentStatus =
+  | 'pending_proof'
+  | 'under_review'
+  | 'confirmed'
+  | 'rejected'
+  | 'part_paid'
+  | 'overpaid'
+  | 'refunded';
+
+export type ShippingMode = 'air' | 'sea' | 'courier' | 'local';
+export type QuotePricingKind = 'fixed' | 'estimate';
+export type QuoteLineType =
+  | 'product'
+  | 'service_fee'
+  | 'freight'
+  | 'duty_clearing'
+  | 'delivery'
+  | 'other';
+
+export type CloudinaryResourceType = 'image' | 'raw' | 'video';
+
+export interface ProfileRow {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  whatsapp_phone: string | null;
+  account_type: AccountType;
+  default_city: string | null;
+  default_address: string | null;
+  onboarding_completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrganizationRow {
+  id: string;
+  owner_user_id: string;
+  legal_name: string;
+  trading_name: string | null;
+  cac_number: string | null;
+  tin: string | null;
+  billing_address: string | null;
+  kyb_status: KybStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StaffRow {
+  id: string;
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: StaffRole;
+  is_active: boolean;
+  added_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaymentAccountRow {
+  id: string;
+  label: string;
+  currency: string;
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  routing_or_swift: string | null;
+  instructions: string;
+  is_active: boolean;
+  is_default: boolean;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RequestRow {
+  id: string;
+  reference: string;
+  user_id: string;
+  organization_id: string | null;
+  category: string;
+  title: string;
+  description: string;
+  delivery_city: string;
+  delivery_address: string | null;
+  target_date: string | null;
+  status: RequestStatus;
+  assigned_staff_id: string | null;
+  source: 'portal' | 'public_inquiry';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuoteRow {
+  id: string;
+  request_id: string;
+  version_number: number;
+  status: QuoteStatus;
+  valid_until: string;
+  customer_notes: string;
+  created_by: string;
+  sent_at: string | null;
+  accepted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuoteOptionRow {
+  id: string;
+  quote_id: string;
+  label: string;
+  shipping_mode: ShippingMode;
+  currency: string;
+  total_minor: number;
+  delivery_window_note: string;
+  is_selected: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuoteLineRow {
+  id: string;
+  quote_option_id: string;
+  sort_order: number;
+  label: string;
+  line_type: QuoteLineType;
+  amount_minor: number;
+  currency: string;
+  pricing_kind: QuotePricingKind;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderRow {
+  id: string;
+  reference: string;
+  request_id: string;
+  quote_id: string;
+  quote_option_id: string;
+  user_id: string;
+  organization_id: string | null;
+  currency: string;
+  snapshot_total_minor: number;
+  snapshot_lines: Array<{
+    label: string;
+    line_type: QuoteLineType;
+    amount_minor: number;
+    currency: string;
+    pricing_kind: QuotePricingKind;
+    notes: string;
+  }>;
+  shipping_mode: ShippingMode;
+  delivery_city: string;
+  delivery_address: string | null;
+  is_custom_production: boolean;
+  status: OrderStatus;
+  assigned_staff_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PricingTierRow {
+  id: string;
+  sort_order: number;
+  label: string;
+  min_value_minor: number;
+  max_value_minor: number | null;
+  fee_minor: number | null;
+  is_custom: boolean;
+  currency: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
