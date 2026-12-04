@@ -1,5 +1,11 @@
+const DEFAULT_ALLOWED_ORIGINS = [
+  'http://localhost:3000',
+  'https://besideshop.org',
+  'https://www.besideshop.org',
+];
+
 export function buildCorsHeaders(requestOrigin: string | null, allowedOriginsEnv?: string): Record<string, string> {
-  const allowedList = (allowedOriginsEnv ?? 'http://localhost:3000')
+  const allowedList = (allowedOriginsEnv ?? DEFAULT_ALLOWED_ORIGINS.join(','))
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
@@ -7,7 +13,7 @@ export function buildCorsHeaders(requestOrigin: string | null, allowedOriginsEnv
   const origin =
     requestOrigin && allowedList.includes(requestOrigin)
       ? requestOrigin
-      : allowedList[0] ?? 'http://localhost:3000';
+      : allowedList[0] ?? 'https://besideshop.org';
 
   return {
     'Access-Control-Allow-Origin': origin,

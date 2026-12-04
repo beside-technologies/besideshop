@@ -161,6 +161,14 @@
     outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.22);
+  }
 }
 
 /* Semantic theme utilities declared in @layer utilities so Vite HMR always applies them immediately */
@@ -189,6 +197,7 @@
   .border-line { border-color: var(--border); }
   .border-line-strong { border-color: var(--border-strong); }
   .border-brand { border-color: var(--brand); }
+  .border-accent { border-color: var(--accent); }
   .border-inverse-border { border-color: var(--inverse-border); }
 
   .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }

@@ -59,7 +59,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyKey, LegalPolicyDocument> = {
       {
         heading: '6. Contact',
         paragraphs: [
-          'Questions about these Terms of Service may be sent to sales@besidebanq.com.',
+          'Questions about these Terms of Service may be sent to sales@besideshop.org.',
         ],
       },
     ],
@@ -103,7 +103,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyKey, LegalPolicyDocument> = {
         heading: '5. Your Data Protection Rights',
         paragraphs: [
           'Under the Nigeria Data Protection Act 2023, you have the right to request access to your personal data, request correction of inaccurate data, request erasure where no legal retention duty applies, object to certain processing, and withdraw consent at any time.',
-          'To exercise these rights, write to sales@besidebanq.com. You also have the right to lodge a complaint with the Nigeria Data Protection Commission (NDPC) if you believe your data rights have been infringed.',
+          'To exercise these rights, write to sales@besideshop.org. You also have the right to lodge a complaint with the Nigeria Data Protection Commission (NDPC) if you believe your data rights have been infringed.',
         ],
       },
     ],
@@ -130,7 +130,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyKey, LegalPolicyDocument> = {
       {
         heading: '3. Inspection on Delivery and Defect Claims',
         paragraphs: [
-          'Please inspect delivered goods promptly upon receipt and report damaged items, wrong specifications, or quantity shortages within 72 hours of delivery by writing to sales@besidebanq.com.',
+          'Please inspect delivered goods promptly upon receipt and report damaged items, wrong specifications, or quantity shortages within 72 hours of delivery by writing to sales@besideshop.org.',
           'Include your order reference together with clear, dated photos or video evidence of the outer cartons and affected units so our operations team can verify the claim against your approved specification and pre-shipment records.',
         ],
       },

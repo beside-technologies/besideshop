@@ -1,7 +1,15 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
-import { calculateServiceFee, formatNaira, SERVICE_FEE_TIERS } from '../lib/pricing.ts';
+import {
+  calculateServiceFeeWithTiers,
+  formatNaira,
+  mapPricingTierRowsToTiers,
+  SERVICE_FEE_TIERS,
+} from '../lib/pricing.ts';
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber.ts';
+import { getSupabaseClient } from '../lib/supabase.ts';
+import type { PricingTierRow } from '../lib/database.types.ts';
 
 interface FeeCalculatorProps {
   headingAs?: 'h1' | 'h2';
@@ -12,7 +20,28 @@ export const FeeCalculator: React.FC<FeeCalculatorProps> = ({ headingAs = 'h2' }
   const [inputText, setInputText] = useState<string>('2500000');
   const HeadingTag = headingAs;
 
-  const feeResult = calculateServiceFee(productValue);
+  const liveTiersQuery = useQuery<PricingTierRow[]>({
+    queryKey: ['public-pricing-tiers'],
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return [];
+      const { data, error } = await supabase
+        .from('pricing_tiers')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true });
+      if (error) return [];
+      return (data as PricingTierRow[]) ?? [];
+    },
+    staleTime: 60_000,
+  });
+
+  const activeTiers = useMemo(() => {
+    const mapped = liveTiersQuery.data ? mapPricingTierRowsToTiers(liveTiersQuery.data) : [];
+    return mapped.length > 0 ? mapped : SERVICE_FEE_TIERS;
+  }, [liveTiersQuery.data]);
+
+  const feeResult = calculateServiceFeeWithTiers(productValue, activeTiers);
   const animatedProductValue = useAnimatedNumber(productValue, 220);
   const animatedFeeNaira = useAnimatedNumber(
     feeResult.kind === 'fixed' ? feeResult.feeNaira : 0,
@@ -174,7 +203,7 @@ export const FeeCalculator: React.FC<FeeCalculatorProps> = ({ headingAs = 'h2' }
             <div className="bg-surface-soft rounded-xl border border-line p-5 space-y-3">
               <h3 className="text-sm font-bold text-ink">Full service fee schedule</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                {SERVICE_FEE_TIERS.map((tier) => (
+                {activeTiers.map((tier) => (
                   <div
                     key={tier.label}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border transition-colors ${

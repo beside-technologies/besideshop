@@ -13,8 +13,18 @@ major_version = 15
 
 [auth]
 enabled = true
-site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/app", "http://localhost:3000/app/verify"]
+site_url = "https://besideshop.org"
+additional_redirect_urls = [
+  "http://localhost:3000",
+  "http://localhost:3000/app",
+  "http://localhost:3000/app/verify",
+  "https://besideshop.org",
+  "https://besideshop.org/app",
+  "https://besideshop.org/app/verify",
+  "https://www.besideshop.org",
+  "https://www.besideshop.org/app",
+  "https://www.besideshop.org/app/verify"
+]
 jwt_expiry = 3600
 enable_signup = true
 
@@ -23,6 +33,14 @@ enable_signup = true
 enable_confirmations = true
 otp_length = 6
 otp_expiry = 600
+
+[auth.email.template.confirmation]
+subject = "Confirm your BesideShop account (6-digit code)"
+content_path = "./supabase/email-templates/confirm-signup.html"
+
+[auth.email.template.magic_link]
+subject = "Your BesideShop sign-in code"
+content_path = "./supabase/email-templates/magic-link.html"
 
 [functions.cloudinary-sign-upload]
 verify_jwt = true

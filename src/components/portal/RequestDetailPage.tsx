@@ -74,8 +74,8 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({ request, o
           </div>
           <p className="text-sm text-ink-muted">
             In-app order messaging connects in Phase 9. Until then, write to{' '}
-            <a href="mailto:sales@besidebanq.com" className="font-semibold text-accent underline">
-              sales@besidebanq.com
+            <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
+              sales@besideshop.org
             </a>
             .
           </p>

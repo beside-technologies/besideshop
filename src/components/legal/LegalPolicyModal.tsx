@@ -74,7 +74,7 @@ export const LegalPolicyModal: React.FC<LegalPolicyModalProps> = ({
         </div>
 
         <div className="px-6 py-4 bg-surface-soft border-t border-line flex items-center justify-between gap-4 text-xs text-ink-muted">
-          <span>Questions? Write to sales@besidebanq.com</span>
+          <span>Questions? Write to sales@besideshop.org</span>
           <Button variant="primary" onClick={onClose}>
             Close
           </Button>

@@ -55,7 +55,7 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
       `BesideShop Sourcing Request: ${formData.productName || 'Product inquiry'}`
     );
     const body = encodeURIComponent(buildBriefText());
-    window.location.href = `mailto:sales@besidebanq.com?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:sales@besideshop.org?subject=${subject}&body=${body}`;
   };
 
   const handleCopyBrief = async () => {
@@ -86,7 +86,7 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
           </h3>
           <p className="text-xs text-ink-muted leading-relaxed">
             Direct web intake connects to the server in Phase 6. Until then, you can draft your details here to send to{' '}
-            <span className="font-semibold text-ink">sales@besidebanq.com</span> or copy your brief.
+            <span className="font-semibold text-ink">sales@besideshop.org</span> or copy your brief.
           </p>
         </div>
 

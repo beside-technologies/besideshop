@@ -101,7 +101,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
         `Files to attach (${files.length}): ${files.map((f) => f.name).join(', ') || 'None'}`,
       ].join('\n')
     );
-    return `mailto:sales@besidebanq.com?subject=${subject}&body=${body}`;
+    return `mailto:sales@besideshop.org?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -335,7 +335,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
 
               <div className="p-4 bg-surface-soft rounded-xl border border-line text-xs text-ink-muted leading-relaxed">
                 Live server submission and private file storage connect in Phase 6. Until then, you can send this summary to{' '}
-                <span className="font-semibold text-ink">sales@besidebanq.com</span>.
+                <span className="font-semibold text-ink">sales@besideshop.org</span>.
               </div>
             </div>
           )}

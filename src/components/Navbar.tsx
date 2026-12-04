@@ -4,6 +4,7 @@ import { Menu, X } from 'lucide-react';
 import { BrandLogo } from './ui/BrandLogo.tsx';
 import { ThemeSwitcher } from './ui/ThemeSwitcher.tsx';
 import { Button, LinkButton } from './ui/Button.tsx';
+import { useAuth } from '../context/AuthContext.tsx';
 
 interface NavbarProps {
   onStartRequest: () => void;
@@ -18,6 +19,7 @@ const NAV_LINKS = [
 
 export const Navbar: React.FC<NavbarProps> = ({ onStartRequest }) => {
   const { pathname } = useLocation();
+  const { user, isStaff } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeHomeSection, setActiveHomeSection] = useState<string>('');
@@ -62,6 +64,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onStartRequest }) => {
     targets.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [pathname]);
+
+  const portalTarget = user ? '/app' : '/app/sign-in';
+  const portalLabel = user ? 'Portal' : 'Sign in';
 
   return (
     <header
@@ -109,16 +114,21 @@ export const Navbar: React.FC<NavbarProps> = ({ onStartRequest }) => {
             <ThemeSwitcher compact />
 
             <div className="hidden sm:flex items-center gap-2">
-              <LinkButton to="/app/sign-in" variant="secondary" className="px-4">
-                Sign in
+              {isStaff && (
+                <LinkButton to="/admin" variant="ghost" className="px-3">
+                  Admin
+                </LinkButton>
+              )}
+              <LinkButton to={portalTarget} variant="secondary" className="px-4">
+                {portalLabel}
               </LinkButton>
               <Button variant="primary" className="px-4" onClick={onStartRequest}>
                 Start a request
               </Button>
             </div>
 
-            <LinkButton to="/app/sign-in" variant="secondary" className="sm:hidden px-3 text-xs min-h-[40px]">
-              Sign in
+            <LinkButton to={portalTarget} variant="secondary" className="sm:hidden px-3 text-xs min-h-[40px]">
+              {portalLabel}
             </LinkButton>
 
             <button
@@ -187,14 +197,25 @@ export const Navbar: React.FC<NavbarProps> = ({ onStartRequest }) => {
                   Start a request
                 </Button>
                 <LinkButton
-                  to="/app/sign-in"
+                  to={portalTarget}
                   variant="secondary"
                   className="w-full"
                   tabIndex={mobileMenuOpen ? 0 : -1}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  Sign in
+                  {user ? 'Open customer portal' : 'Sign in'}
                 </LinkButton>
+                {isStaff && (
+                  <LinkButton
+                    to="/admin"
+                    variant="secondary"
+                    className="w-full"
+                    tabIndex={mobileMenuOpen ? 0 : -1}
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    Open admin console
+                  </LinkButton>
+                )}
               </div>
             </div>
           </div>

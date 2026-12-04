@@ -110,6 +110,20 @@ export interface PaymentAccountRow {
   updated_at: string;
 }
 
+export interface AuditLogRow {
+  id: string;
+  actor_user_id: string | null;
+  actor_role: string;
+  action: string;
+  entity_table: string;
+  entity_id: string | null;
+  before_state: Record<string, unknown> | null;
+  after_state: Record<string, unknown> | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface RequestRow {
   id: string;
   reference: string;

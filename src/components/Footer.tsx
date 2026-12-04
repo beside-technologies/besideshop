@@ -111,11 +111,11 @@ export const Footer: React.FC<FooterProps> = ({
             </h3>
             <div className="space-y-2.5 text-sm text-inverse-muted">
               <a
-                href="mailto:sales@besidebanq.com"
+                href="mailto:sales@besideshop.org"
                 className="flex items-center gap-2 hover:text-inverse-ink transition-colors break-all"
               >
                 <Mail className="w-4 h-4 text-inverse-accent flex-shrink-0" />
-                <span>sales@besidebanq.com</span>
+                <span>sales@besideshop.org</span>
               </a>
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-inverse-accent flex-shrink-0" />

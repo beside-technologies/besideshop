@@ -153,8 +153,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({ user, onSignOut }) => 
               <h1 className="text-2xl font-bold text-ink">Messages</h1>
               <p className="text-sm text-ink-muted">
                 No conversations yet. Reach our team directly at{' '}
-                <a href="mailto:sales@besidebanq.com" className="font-semibold text-accent underline">
-                  sales@besidebanq.com
+                <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
+                  sales@besideshop.org
                 </a>
                 .
               </p>

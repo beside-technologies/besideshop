@@ -99,7 +99,7 @@ export const ContactPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const subject = encodeURIComponent(`BesideShop Inquiry: ${product || 'General question'}`);
-    window.location.href = `mailto:sales@besidebanq.com?subject=${subject}&body=${encodeURIComponent(summary)}`;
+    window.location.href = `mailto:sales@besideshop.org?subject=${subject}&body=${encodeURIComponent(summary)}`;
   };
 
   const handleCopy = async () => {
@@ -122,8 +122,8 @@ export const ContactPage: React.FC = () => {
           </h1>
           <p className="text-sm sm:text-base text-ink-muted leading-relaxed">
             BesideShop is operated by BesideBanq. Online contact submission connects to our server in Phase 6. Until then, use this form to prepare a message to{' '}
-            <a href="mailto:sales@besidebanq.com" className="font-semibold text-accent underline">
-              sales@besidebanq.com
+            <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
+              sales@besideshop.org
             </a>
             .
           </p>
@@ -131,11 +131,11 @@ export const ContactPage: React.FC = () => {
           <div className="bg-surface-soft rounded-xl border border-line p-5 space-y-2 text-sm">
             <div className="font-bold text-ink">Direct email</div>
             <a
-              href="mailto:sales@besidebanq.com"
+              href="mailto:sales@besideshop.org"
               className="inline-flex items-center gap-2 text-accent font-semibold hover:underline"
             >
               <Mail className="w-4 h-4" />
-              <span>sales@besidebanq.com</span>
+              <span>sales@besideshop.org</span>
             </a>
           </div>
         </div>
@@ -285,8 +285,8 @@ export const LegalPage: React.FC<{ policy: LegalPolicyKey }> = ({ policy }) => {
         <div className="p-5 rounded-xl bg-surface-soft border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-ink-muted">
           <span>
             Questions about this policy? Email{' '}
-            <a href="mailto:sales@besidebanq.com" className="font-semibold text-accent underline">
-              sales@besidebanq.com
+            <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
+              sales@besideshop.org
             </a>
             .
           </span>
