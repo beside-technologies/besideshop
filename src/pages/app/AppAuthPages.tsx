@@ -485,7 +485,7 @@ export const VerifyCodePage: React.FC = () => {
   const [token, setToken] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
-  const [resendCaptchaToken, setResendCaptchaToken] = useState<string | null>(null);
+  const [showResendChallenge, setShowResendChallenge] = useState(false);
   const [resendCaptchaResetKey, setResendCaptchaResetKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -546,26 +546,23 @@ export const VerifyCodePage: React.FC = () => {
     }
   };
 
-  const handleResend = async () => {
+  const executeResend = async (captchaToken?: string | null) => {
     setErrorMessage(null);
     setInfoMessage(null);
 
     const parsed = emailRequestSchema.safeParse({ email, website: '' });
     if (!parsed.success) {
+      setShowResendChallenge(false);
       setErrorMessage(parsed.error.issues[0]?.message ?? 'Enter a valid email address first.');
       return;
     }
 
-    if (cooldownSeconds > 0) return;
+    if (cooldownSeconds > 0 || resending) return;
 
     const supabase = getSupabaseClient();
     if (!supabase) {
+      setShowResendChallenge(false);
       setErrorMessage('Authentication service is not configured in this environment.');
-      return;
-    }
-
-    if (turnstileActive && !resendCaptchaToken) {
-      setErrorMessage('Completing quick security check. Please click Resend code again in a moment.');
       return;
     }
 
@@ -575,10 +572,11 @@ export const VerifyCodePage: React.FC = () => {
         email: parsed.data.email,
         options: {
           shouldCreateUser: true,
-          ...(resendCaptchaToken ? { captchaToken: resendCaptchaToken } : {}),
+          ...(captchaToken ? { captchaToken } : {}),
         },
       });
 
+      setShowResendChallenge(false);
       setResendCaptchaResetKey((k) => k + 1);
 
       if (error) {
@@ -593,10 +591,31 @@ export const VerifyCodePage: React.FC = () => {
       setToken('');
       setInfoMessage(`A fresh 6-digit code was sent to ${parsed.data.email}. Check your inbox or spam folder.`);
     } catch (err) {
+      setShowResendChallenge(false);
       setErrorMessage(formatAuthError(err));
     } finally {
       setResending(false);
     }
+  };
+
+  const handleResend = async () => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    const parsed = emailRequestSchema.safeParse({ email, website: '' });
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? 'Enter a valid email address first.');
+      return;
+    }
+
+    if (cooldownSeconds > 0 || resending) return;
+
+    if (turnstileActive) {
+      setShowResendChallenge(true);
+      return;
+    }
+
+    await executeResend(null);
   };
 
   return (
@@ -714,12 +733,30 @@ export const VerifyCodePage: React.FC = () => {
             </button>
           </div>
 
-          {turnstileActive && (
-            <TurnstileWidget
-              action="otp_resend"
-              resetKey={resendCaptchaResetKey}
-              onTokenChange={setResendCaptchaToken}
-            />
+          {turnstileActive && showResendChallenge && (
+            <div className="rounded-xl border border-line bg-surface-soft p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink">
+                  Complete quick security check to resend your code
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowResendChallenge(false)}
+                  className="text-ink-muted hover:text-ink font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+              <TurnstileWidget
+                action="otp_resend"
+                resetKey={resendCaptchaResetKey}
+                onTokenChange={(nextToken) => {
+                  if (nextToken) {
+                    void executeResend(nextToken);
+                  }
+                }}
+              />
+            </div>
           )}
         </form>
       )}
