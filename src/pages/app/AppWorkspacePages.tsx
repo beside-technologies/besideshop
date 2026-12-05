@@ -41,7 +41,11 @@ import {
   formatAuthError,
   setPasswordSchema,
 } from '../../lib/authValidation.ts';
-import { formatMinorMoney, REQUEST_STATUS_META } from '../../lib/requestValidation.ts';
+import {
+  formatMinorMoney,
+  REQUEST_STATUS_META,
+  summarizeRequestItemsLabel,
+} from '../../lib/requestValidation.ts';
 import {
   FullQuote,
   ORDER_STATUS_META,
@@ -102,10 +106,7 @@ interface RequestWithItems extends RequestRow {
 }
 
 function mapToProcurementRequest(row: RequestWithItems): ProcurementRequest {
-  const firstItem = row.request_items?.[0];
-  const quantityLabel = firstItem
-    ? `${firstItem.quantity.toLocaleString('en-US')} ${firstItem.unit}`
-    : 'See brief';
+  const quantityLabel = summarizeRequestItemsLabel(row.request_items);
   return {
     id: row.id,
     reference: row.reference,
@@ -241,7 +242,7 @@ export const DashboardPage: React.FC = () => {
       ) : !summary || summary.recentRequests.length === 0 ? (
         <EmptyState
           title="No sourcing requests yet"
-          description="Submit your first sourcing brief with product details, delivery city, and optional reference photos or PDFs."
+          description="Submit your first sourcing brief for one item, multiple line items, or a bulk Excel/CSV list, plus optional reference photos or PDFs."
           actionNode={
             <div className="flex flex-wrap items-center justify-center gap-3">
               <LinkButton to="/app/requests/new" variant="primary">
@@ -351,7 +352,7 @@ export const NewRequestPage: React.FC = () => {
           New sourcing request
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Complete the three steps below. Your request and private reference files are saved directly to your account.
+          Enter one or multiple items directly, or upload an Excel/CSV item list. Your brief and private files are saved directly to your account.
         </p>
       </div>
 

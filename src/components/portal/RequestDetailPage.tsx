@@ -100,8 +100,13 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
   const referenceAttachments = attachments.filter((att) => att.purpose !== 'chat');
   const statusMeta = REQUEST_STATUS_META[request.status];
   const primaryItem = items[0];
+  const isMultiItem = items.length > 1;
   const specEntries = Object.entries(primaryItem?.specifications ?? {}).filter(
-    ([, val]) => val !== null && val !== '' && val !== false
+    ([key, val]) =>
+      val !== null &&
+      val !== '' &&
+      val !== false &&
+      !(isMultiItem && key === 'item_notes')
   );
   const canAttachMore =
     Boolean(currentUserId) && (request.status === 'submitted' || request.status === 'sourcing');
@@ -227,30 +232,80 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
       {/* Item & Delivery Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink">Product specifications</h2>
+          <h2 className="text-base font-bold text-ink">
+            {isMultiItem ? `Requested items (${items.length})` : 'Product specifications'}
+          </h2>
 
-          {items.map((item) => (
-            <div key={item.id} className="space-y-2.5 text-sm">
-              <div className="flex justify-between gap-4 pb-2 border-b border-line">
-                <span className="text-ink-muted">Quantity</span>
-                <span className="font-bold text-ink">
-                  {item.quantity.toLocaleString('en-US')} {item.unit}
-                </span>
+          {isMultiItem ? (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                {items.map((item, idx) => {
+                  const itemNotes =
+                    typeof item.specifications?.item_notes === 'string'
+                      ? item.specifications.item_notes
+                      : '';
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl bg-surface-soft border border-line space-y-1.5 text-xs sm:text-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="font-bold text-ink">
+                          {idx + 1}. {item.item_name}
+                        </div>
+                        <span className="font-mono font-bold text-ink flex-shrink-0">
+                          {item.quantity.toLocaleString('en-US')} {item.unit}
+                        </span>
+                      </div>
+                      {itemNotes && (
+                        <p className="text-xs text-ink-muted leading-relaxed">{itemNotes}</p>
+                      )}
+                      {item.target_unit_price_minor !== null && (
+                        <div className="text-xs text-ink-muted">
+                          Target unit budget:{' '}
+                          <span className="font-mono font-semibold text-ink">
+                            {formatMinorMoney(item.target_unit_price_minor, item.currency)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex justify-between gap-4 pb-2 border-b border-line">
-                <span className="text-ink-muted">Preferred quote currency</span>
-                <span className="font-bold text-ink font-mono">{item.currency}</span>
-              </div>
-              {item.target_unit_price_minor !== null && (
-                <div className="flex justify-between gap-4 pb-2 border-b border-line">
-                  <span className="text-ink-muted">Target unit budget</span>
-                  <span className="font-bold text-ink font-mono">
-                    {formatMinorMoney(item.target_unit_price_minor, item.currency)}
-                  </span>
+
+              {primaryItem && (
+                <div className="flex justify-between gap-4 pb-2 border-b border-line text-sm">
+                  <span className="text-ink-muted">Preferred quote currency</span>
+                  <span className="font-bold text-ink font-mono">{primaryItem.currency}</span>
                 </div>
               )}
             </div>
-          ))}
+          ) : (
+            items.map((item) => (
+              <div key={item.id} className="space-y-2.5 text-sm">
+                <div className="flex justify-between gap-4 pb-2 border-b border-line">
+                  <span className="text-ink-muted">Quantity</span>
+                  <span className="font-bold text-ink">
+                    {item.unit === 'spreadsheet list'
+                      ? 'Excel / CSV item list'
+                      : `${item.quantity.toLocaleString('en-US')} ${item.unit}`}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 pb-2 border-b border-line">
+                  <span className="text-ink-muted">Preferred quote currency</span>
+                  <span className="font-bold text-ink font-mono">{item.currency}</span>
+                </div>
+                {item.target_unit_price_minor !== null && (
+                  <div className="flex justify-between gap-4 pb-2 border-b border-line">
+                    <span className="text-ink-muted">Target unit budget</span>
+                    <span className="font-bold text-ink font-mono">
+                      {formatMinorMoney(item.target_unit_price_minor, item.currency)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
 
           {specEntries.length > 0 && (
             <div className="space-y-2 pt-1">

@@ -98,13 +98,26 @@ Deno.serve(async (req: Request) => {
         .eq('request_id', requestRow.id),
     ]);
 
-    const firstItem = items?.[0];
+    const itemList = items ?? [];
+    const firstItem = itemList[0];
     const customerEmail = profile?.email || authData.user.email || '';
     const customerName = profile?.full_name?.trim() || customerEmail.split('@')[0] || 'Customer';
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
     const adminNotifyEmail = (Deno.env.get('ADMIN_NOTIFY_EMAIL') || DEFAULT_REPLY_TO_EMAIL).trim();
     const fromEmail = (Deno.env.get('RESEND_FROM_EMAIL') || DEFAULT_FROM_EMAIL).trim();
     const siteUrl = (Deno.env.get('SITE_URL') || 'https://besideshop.org').replace(/\/$/, '');
+
+    const quantityValue =
+      itemList.length > 1
+        ? `${itemList.length} line items (${itemList
+            .slice(0, 3)
+            .map((it) => `${it.item_name} x ${it.quantity}`)
+            .join(', ')}${itemList.length > 3 ? `, +${itemList.length - 3} more` : ''})`
+        : firstItem
+        ? firstItem.unit === 'spreadsheet list'
+          ? 'Excel / CSV item list'
+          : `${firstItem.quantity.toLocaleString('en-US')} ${firstItem.unit}`
+        : '';
 
     const rows = [
       { label: 'Reference', value: requestRow.reference },
@@ -113,8 +126,8 @@ Deno.serve(async (req: Request) => {
       ...(firstItem
         ? [
             {
-              label: 'Quantity',
-              value: `${firstItem.quantity.toLocaleString('en-US')} ${firstItem.unit}`,
+              label: itemList.length > 1 ? 'Items' : 'Quantity',
+              value: quantityValue,
             },
             { label: 'Preferred quote currency', value: firstItem.currency },
           ]

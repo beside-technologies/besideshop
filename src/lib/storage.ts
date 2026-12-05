@@ -59,6 +59,9 @@ const SPREADSHEET_MIMES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const;
 
+export const SPREADSHEET_FILE_ACCEPT =
+  '.xlsx,.xls,.csv,text/csv,application/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 export const REQUEST_AND_CHAT_FILE_ACCEPT =
   '.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv,image/jpeg,image/png,image/webp,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

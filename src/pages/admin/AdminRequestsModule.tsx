@@ -33,6 +33,7 @@ import {
   formatFileSize,
   formatMinorMoney,
   formatSpecLabel,
+  summarizeRequestItemsLabel,
 } from '../../lib/requestValidation.ts';
 import type {
   AttachmentRow,
@@ -398,7 +399,9 @@ export const AdminQueuePage: React.FC = () => {
                   const assignee = req.assigned_staff_id
                     ? staffById.get(req.assigned_staff_id)
                     : null;
-                  const firstItem = req.request_items?.[0];
+                  const qtySummary = req.request_items?.length
+                    ? summarizeRequestItemsLabel(req.request_items)
+                    : '';
                   return (
                     <button
                       key={req.id}
@@ -414,9 +417,7 @@ export const AdminQueuePage: React.FC = () => {
                         <div className="text-sm font-bold text-ink">{req.title}</div>
                         <div className="text-xs text-ink-muted">
                           {req.category}
-                          {firstItem
-                            ? ` | ${firstItem.quantity.toLocaleString('en-US')} ${firstItem.unit}`
-                            : ''}
+                          {qtySummary ? ` | ${qtySummary}` : ''}
                         </div>
                       </div>
                       <div className="text-xs text-ink-muted">
@@ -455,7 +456,9 @@ export const AdminQueuePage: React.FC = () => {
                         const assignee = req.assigned_staff_id
                           ? staffById.get(req.assigned_staff_id)
                           : null;
-                        const firstItem = req.request_items?.[0];
+                        const qtySummary = req.request_items?.length
+                          ? summarizeRequestItemsLabel(req.request_items)
+                          : '';
                         return (
                           <tr
                             key={req.id}
@@ -476,9 +479,7 @@ export const AdminQueuePage: React.FC = () => {
                               <div className="font-semibold text-ink">{req.title}</div>
                               <div className="text-xs text-ink-muted">
                                 {req.category}
-                                {firstItem
-                                  ? ` | ${firstItem.quantity.toLocaleString('en-US')} ${firstItem.unit}`
-                                  : ''}
+                                {qtySummary ? ` | ${qtySummary}` : ''}
                               </div>
                             </td>
                             <td className="py-3.5 px-4">
@@ -942,8 +943,13 @@ export const AdminRequestDetailPage: React.FC = () => {
   const canReplyMessages = hasAdminPermission(staffRole, 'messages:reply');
   const statusMeta = REQUEST_STATUS_META[request.status];
   const primaryItem = items[0];
+  const isMultiItem = items.length > 1;
   const specEntries = Object.entries(primaryItem?.specifications ?? {}).filter(
-    ([, val]) => val !== null && val !== '' && val !== false
+    ([key, val]) =>
+      val !== null &&
+      val !== '' &&
+      val !== false &&
+      !(isMultiItem && key === 'item_notes')
   );
 
   return (
@@ -1115,30 +1121,80 @@ export const AdminRequestDetailPage: React.FC = () => {
       {/* Product Brief + Attachments */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink">Item brief & delivery</h2>
+          <h2 className="text-base font-bold text-ink">
+            {isMultiItem ? `Requested items (${items.length}) & delivery` : 'Item brief & delivery'}
+          </h2>
 
-          {items.map((item) => (
-            <div key={item.id} className="space-y-2 text-sm">
-              <div className="flex justify-between gap-3 pb-2 border-b border-line">
-                <span className="text-ink-muted">Quantity</span>
-                <span className="font-bold text-ink">
-                  {item.quantity.toLocaleString('en-US')} {item.unit}
-                </span>
+          {isMultiItem ? (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                {items.map((item, idx) => {
+                  const itemNotes =
+                    typeof item.specifications?.item_notes === 'string'
+                      ? item.specifications.item_notes
+                      : '';
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl bg-surface-soft border border-line space-y-1.5 text-xs sm:text-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="font-bold text-ink">
+                          {idx + 1}. {item.item_name}
+                        </div>
+                        <span className="font-mono font-bold text-ink flex-shrink-0">
+                          {item.quantity.toLocaleString('en-US')} {item.unit}
+                        </span>
+                      </div>
+                      {itemNotes && (
+                        <p className="text-xs text-ink-muted leading-relaxed">{itemNotes}</p>
+                      )}
+                      {item.target_unit_price_minor !== null && (
+                        <div className="text-xs text-ink-muted">
+                          Target unit budget:{' '}
+                          <span className="font-mono font-semibold text-ink">
+                            {formatMinorMoney(item.target_unit_price_minor, item.currency)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex justify-between gap-3 pb-2 border-b border-line">
-                <span className="text-ink-muted">Preferred quote currency</span>
-                <span className="font-mono font-bold text-ink">{item.currency}</span>
-              </div>
-              {item.target_unit_price_minor !== null && (
-                <div className="flex justify-between gap-3 pb-2 border-b border-line">
-                  <span className="text-ink-muted">Target unit budget</span>
-                  <span className="font-mono font-bold text-ink">
-                    {formatMinorMoney(item.target_unit_price_minor, item.currency)}
-                  </span>
+
+              {primaryItem && (
+                <div className="flex justify-between gap-3 pb-2 border-b border-line text-sm">
+                  <span className="text-ink-muted">Preferred quote currency</span>
+                  <span className="font-mono font-bold text-ink">{primaryItem.currency}</span>
                 </div>
               )}
             </div>
-          ))}
+          ) : (
+            items.map((item) => (
+              <div key={item.id} className="space-y-2 text-sm">
+                <div className="flex justify-between gap-3 pb-2 border-b border-line">
+                  <span className="text-ink-muted">Quantity</span>
+                  <span className="font-bold text-ink">
+                    {item.unit === 'spreadsheet list'
+                      ? 'Excel / CSV item list'
+                      : `${item.quantity.toLocaleString('en-US')} ${item.unit}`}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3 pb-2 border-b border-line">
+                  <span className="text-ink-muted">Preferred quote currency</span>
+                  <span className="font-mono font-bold text-ink">{item.currency}</span>
+                </div>
+                {item.target_unit_price_minor !== null && (
+                  <div className="flex justify-between gap-3 pb-2 border-b border-line">
+                    <span className="text-ink-muted">Target unit budget</span>
+                    <span className="font-mono font-bold text-ink">
+                      {formatMinorMoney(item.target_unit_price_minor, item.currency)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
 
           <div className="space-y-2 text-sm">
             <div className="flex justify-between gap-3 pb-2 border-b border-line">

@@ -2,11 +2,18 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildSampleRequestCsv,
   buildSpecificationsJson,
+  customerMultiItemStep1Schema,
   customerRequestSchema,
+  customerSpreadsheetStep1Schema,
+  deriveMultiItemRequestTitle,
   getCategorySpecHints,
+  normalizeRequestUnit,
   parseMajorCurrencyToMinor,
+  parseRequestItemsCsv,
   publicInquirySchema,
+  summarizeRequestItemsLabel,
   supplierFormSchema,
 } from '../src/lib/requestValidation.ts';
 import { canAccessAdminRoute, hasAdminPermission } from '../src/lib/rbac.ts';
@@ -260,5 +267,124 @@ describe('Phase 6 RBAC, SQL migration security, Edge Functions, and UI wiring', 
     );
     expect(adminSuppliers).toContain("rpc('upsert_supplier_vault'");
     expect(adminSuppliers).toContain("hasAdminPermission(staffRole, 'suppliers:vault')");
+  });
+
+  it('validates multi-item manual requests, bulk spreadsheet briefs, and RFC-4180 CSV parsing', () => {
+    const multiValid = customerMultiItemStep1Schema.safeParse({
+      category: 'Fast-Moving Consumer Goods (FMCG)',
+      title: '',
+      preferredCountry: 'China',
+      description: 'Need fresh production dates.',
+      items: [
+        {
+          itemName: '500ml Sparkling Water Cases',
+          quantity: 120,
+          unit: 'cartons',
+          notes: '24 bottles per carton',
+          targetUnitPriceMinor: 850_000,
+        },
+        {
+          itemName: 'Laundry Detergent 2kg Packs',
+          quantity: 200,
+          unit: 'cartons',
+          notes: '10 packs per carton',
+          targetUnitPriceMinor: null,
+        },
+      ],
+    });
+    expect(multiValid.success).toBe(true);
+
+    expect(
+      deriveMultiItemRequestTitle('', [
+        { itemName: '5kVA Hybrid Solar Inverter' },
+        { itemName: '48V 200Ah Battery' },
+        { itemName: '550W Solar Panel' },
+      ])
+    ).toBe('5kVA Hybrid Solar Inverter + 2 more items');
+
+    expect(
+      deriveMultiItemRequestTitle('Q2 Solar Bundle', [
+        { itemName: '5kVA Hybrid Solar Inverter' },
+        { itemName: '48V 200Ah Battery' },
+      ])
+    ).toBe('Q2 Solar Bundle');
+
+    expect(
+      summarizeRequestItemsLabel([
+        { quantity: 10, unit: 'units' },
+        { quantity: 25, unit: 'pieces' },
+      ])
+    ).toBe('2 items (35 total)');
+    expect(summarizeRequestItemsLabel([{ quantity: 1, unit: 'spreadsheet list' }])).toBe(
+      'Excel / CSV item list'
+    );
+    expect(summarizeRequestItemsLabel([{ quantity: 14, unit: 'items (spreadsheet)' }])).toBe(
+      '14 items (Excel / CSV)'
+    );
+
+    const sheetValid = customerSpreadsheetStep1Schema.safeParse({
+      category: 'Car Spare Parts',
+      title: 'Q2 Brake Pads & Filters List',
+      preferredCountry: '',
+      estimatedItemCount: 18,
+      description: 'OEM grade preferred.',
+    });
+    expect(sheetValid.success).toBe(true);
+
+    // Sample template round-trip parsing
+    const sampleCsv = buildSampleRequestCsv();
+    const sampleParsed = parseRequestItemsCsv(sampleCsv);
+    expect(sampleParsed.items).toHaveLength(3);
+    expect(sampleParsed.items[0].itemName).toBe('5kVA Hybrid Solar Inverter');
+    expect(sampleParsed.items[0].quantity).toBe(10);
+    expect(sampleParsed.items[0].unit).toBe('units');
+    expect(sampleParsed.items[0].targetUnitPriceMinor).toBe(38_000_000);
+    expect(sampleParsed.items[2].unit).toBe('pieces');
+
+    // Flexible headers, UTF-8 BOM, quoted commas, currency prefixes, and unit aliases
+    const messyCsv =
+      '\uFEFFItem,Qty,UOM,Specs,Budget\r\n' +
+      '"Brake Pad Set, Front",45,pcs,"Toyota Camry 2018-2022","NGN 18,500"\r\n' +
+      'Oil Filter Cartridge,120,ctns,OEM 04152-YZZA1,$4.50\r\n' +
+      ' ,5,units,blank name row,\r\n';
+    const messyParsed = parseRequestItemsCsv(messyCsv);
+    expect(messyParsed.items).toHaveLength(2);
+    expect(messyParsed.skippedRows).toBe(1);
+    expect(messyParsed.items[0].itemName).toBe('Brake Pad Set, Front');
+    expect(messyParsed.items[0].unit).toBe('pieces');
+    expect(messyParsed.items[0].targetUnitPriceMinor).toBe(1_850_000);
+    expect(messyParsed.items[1].unit).toBe('cartons');
+    expect(messyParsed.items[1].targetUnitPriceMinor).toBe(450);
+
+    expect(normalizeRequestUnit('kgs')).toBe('kg');
+    expect(normalizeRequestUnit('boxes')).toBe('cartons');
+    expect(normalizeRequestUnit('unknown')).toBe('units');
+
+    // Static wiring verification for Step 1 multi-item + bulk Excel/CSV flow
+    const wizard = fs.readFileSync(
+      path.join(ROOT, 'src/components/portal/NewRequestModal.tsx'),
+      'utf-8'
+    );
+    expect(wizard).toContain('Upload Excel / CSV');
+    expect(wizard).toContain('Add another item');
+    expect(wizard).toContain('Download sample CSV template');
+    expect(wizard).toContain("from('request_items').insert");
+    expect(wizard).toContain('SPREADSHEET_FILE_ACCEPT');
+    expect(wizard).not.toContain('\u2014');
+
+    const detail = fs.readFileSync(
+      path.join(ROOT, 'src/components/portal/RequestDetailPage.tsx'),
+      'utf-8'
+    );
+    expect(detail).toContain('Requested items');
+    expect(detail).not.toContain('\u2014');
+
+    const adminRequests = fs.readFileSync(
+      path.join(ROOT, 'src/pages/admin/AdminRequestsModule.tsx'),
+      'utf-8'
+    );
+    expect(adminRequests).toContain('summarizeRequestItemsLabel');
+    expect(adminRequests).toContain('Requested items');
+    expect(adminRequests).not.toContain('\u2014');
   });
 });

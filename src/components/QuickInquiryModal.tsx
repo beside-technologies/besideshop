@@ -170,7 +170,7 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
           </div>
 
           <p className="text-xs text-ink-muted leading-relaxed">
-            Want to upload reference photos or PDF specification sheets and track quotes online? Sign in to the customer portal using your email address.
+            Need to source multiple items, upload an Excel/CSV list, or attach reference photos and PDF specs? Sign in to the customer portal using your email address.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -204,7 +204,7 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
                   onClick={onClose}
                   className="font-semibold text-accent underline"
                 >
-                  Open full portal form to attach files
+                  Open full portal form for multiple items or Excel/CSV uploads
                 </Link>
               ) : (
                 <Link
@@ -212,7 +212,7 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
                   onClick={onClose}
                   className="font-semibold text-accent underline"
                 >
-                  Sign in to attach files and track quotes
+                  Sign in for multi-item requests, Excel/CSV uploads, and quote tracking
                 </Link>
               )}
               .
