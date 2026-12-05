@@ -29,6 +29,8 @@ interface SnapshotLine {
   currency?: string;
   pricing_kind?: string;
   notes?: string;
+  quantity?: number;
+  unit?: string;
 }
 
 const LINE_TYPE_LABELS: Record<string, string> = {
@@ -100,26 +102,31 @@ function wrapText(text: string, font: PDFFont, fontSize: number, maxWidth: numbe
   const words = clean.split(' ');
   const lines: string[] = [];
   let current = '';
+  let truncated = false;
 
-  for (const word of words) {
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
     const candidate = current ? `${current} ${word}` : word;
     if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
       current = candidate;
-    } else {
+    } else if (lines.length < maxLines - 1) {
       if (current) lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
+    } else {
+      truncated = true;
+      break;
     }
   }
   if (current && lines.length < maxLines) {
     lines.push(current);
   }
-  if (lines.length === maxLines) {
-    let last = lines[maxLines - 1];
-    while (last.length > 4 && font.widthOfTextAtSize(last, fontSize) > maxWidth) {
-      last = `${last.slice(0, -4)}...`;
+  if (lines.length > 0 && (truncated || font.widthOfTextAtSize(lines[lines.length - 1], fontSize) > maxWidth)) {
+    let last = lines[lines.length - 1];
+    const suffix = '...';
+    while (last.length > 3 && font.widthOfTextAtSize(`${last}${suffix}`, fontSize) > maxWidth) {
+      last = last.slice(0, -1).trimEnd();
     }
-    lines[maxLines - 1] = last;
+    lines[lines.length - 1] = `${last}${suffix}`;
   }
   return lines;
 }
@@ -189,6 +196,8 @@ async function buildOfficialPdf(opts: {
   nrsIrn?: string | null;
   nrsCsid?: string | null;
   nrsClearanceStatus?: string | null;
+  requestQuantity?: number | null;
+  requestUnit?: string | null;
   lines: SnapshotLine[];
   bankName?: string | null;
   accountName?: string | null;
@@ -325,9 +334,8 @@ async function buildOfficialPdf(opts: {
     );
 
     // Right side: Document type, number, status pill
-    const isTaxInvoice =
-      opts.kind === 'invoice' &&
-      (Boolean(opts.supplierTaxId) || (opts.vatRateBps ?? 0) > 0 || Boolean(opts.buyerTaxId));
+    // Strictly title as OFFICIAL TAX INVOICE only when VAT is actively enabled (vatRateBps > 0)
+    const isTaxInvoice = opts.kind === 'invoice' && (opts.vatRateBps ?? 0) > 0;
     const titleLabel =
       opts.kind === 'invoice'
         ? isContinuation
@@ -407,7 +415,7 @@ async function buildOfficialPdf(opts: {
   const cardGap = 14;
   const leftCardW = contentWidth * 0.54;
   const rightCardW = contentWidth - leftCardW - cardGap;
-  const cardH = 98;
+  const cardH = 106;
   const cardBottomY = y - cardH;
 
   // Left Card: Billed To
@@ -432,35 +440,40 @@ async function buildOfficialPdf(opts: {
   page.drawText(safePdfText(opts.organizationName || opts.customerName, 44), {
     x: margin + 14,
     y: y - 30,
-    size: 10.8,
+    size: 10.6,
     font: fontBold,
     color: ink,
   });
-  page.drawText(
-    safePdfText(
-      opts.buyerTaxId
-        ? `${opts.customerEmail} | Tax ID: ${opts.buyerTaxId}`
-        : opts.customerEmail,
-      54
-    ),
-    {
+  page.drawText(safePdfText(opts.customerEmail, 48), {
+    x: margin + 14,
+    y: y - 43,
+    size: 8.2,
+    font: fontRegular,
+    color: muted,
+  });
+
+  let nextLeftY = y - 55;
+  if (opts.buyerTaxId) {
+    page.drawText(safePdfText(`Buyer Tax ID: ${opts.buyerTaxId}`, 44), {
       x: margin + 14,
-      y: y - 44,
-      size: 8.2,
-      font: fontRegular,
-      color: muted,
-    }
-  );
+      y: nextLeftY,
+      size: 8.1,
+      font: fontMonoBold,
+      color: ink,
+    });
+    nextLeftY -= 12;
+  }
+
   const deliveryText = `Address: ${
     opts.buyerAddress ||
     `${opts.deliveryCity}${opts.deliveryAddress ? `, ${opts.deliveryAddress}` : ''}`
   }`;
-  const deliveryLines = wrapText(deliveryText, fontRegular, 8.2, leftCardW - 24, 2);
+  const deliveryLines = wrapText(deliveryText, fontRegular, 8.1, leftCardW - 24, 2);
   deliveryLines.forEach((line, idx) => {
     page.drawText(line, {
       x: margin + 14,
-      y: y - 58 - idx * 11,
-      size: 8.2,
+      y: nextLeftY - idx * 10.5,
+      size: 8.1,
       font: fontRegular,
       color: muted,
     });
@@ -468,8 +481,8 @@ async function buildOfficialPdf(opts: {
   if (opts.supplierAddress) {
     page.drawText(safePdfText(`Supplier Office: ${opts.supplierAddress}`, 52), {
       x: margin + 14,
-      y: cardBottomY + 8,
-      size: 7.4,
+      y: cardBottomY + 7,
+      size: 7.3,
       font: fontRegular,
       color: muted,
     });
@@ -539,6 +552,10 @@ async function buildOfficialPdf(opts: {
   );
   y -= 14;
 
+  const qtyColRightX = margin + 300;
+  const unitPriceColRightX = margin + 402;
+  const amountColRightX = rightEdge - 10;
+
   const drawTableHeader = (targetPage: PDFPage, topY: number): number => {
     targetPage.drawRectangle({
       x: margin,
@@ -547,38 +564,39 @@ async function buildOfficialPdf(opts: {
       height: 22,
       color: navy,
     });
-    targetPage.drawText('LINE ITEM', {
+    targetPage.drawText('DESCRIPTION', {
       x: margin + 10,
       y: topY - 14.5,
       size: 8,
       font: fontBold,
       color: white,
     });
-    targetPage.drawText('CATEGORY', {
-      x: margin + 245,
-      y: topY - 14.5,
-      size: 8,
-      font: fontBold,
-      color: white,
-    });
-    targetPage.drawText('BASIS', {
-      x: margin + 335,
-      y: topY - 14.5,
-      size: 8,
-      font: fontBold,
-      color: white,
-    });
-    drawRightAlignedText(targetPage, 'AMOUNT', rightEdge - 10, topY - 14.5, fontBold, 8, white);
+    drawRightAlignedText(targetPage, 'QTY', qtyColRightX, topY - 14.5, fontBold, 8, white);
+    drawRightAlignedText(targetPage, 'UNIT PRICE', unitPriceColRightX, topY - 14.5, fontBold, 8, white);
+    drawRightAlignedText(targetPage, 'AMOUNT', amountColRightX, topY - 14.5, fontBold, 8, white);
     return topY - 22;
   };
 
   y = drawTableHeader(page, y);
 
-  // Itemised Rows with zebra striping, wrapped descriptions, Fixed/Estimate tags, right-aligned numbers
+  const productLineCount = opts.lines.filter((l) => l.line_type === 'product').length;
+
+  // Itemised Rows: DESCRIPTION | QTY | UNIT PRICE | AMOUNT (with subtle inline Estimate note only when estimated)
   for (let i = 0; i < opts.lines.length; i++) {
     const line = opts.lines[i];
+    const isEstimate = line.pricing_kind === 'estimate';
+    const typeLabel = LINE_TYPE_LABELS[line.line_type || ''] || '';
+    const subParts: string[] = [];
+    if (isEstimate) {
+      subParts.push(typeLabel ? `${typeLabel} (Estimate)` : 'Estimate');
+    }
+    if (line.notes) {
+      subParts.push(line.notes);
+    }
+    const combinedNote = subParts.join(' - ');
+
     const titleLines = wrapText(line.label || 'Item', fontBold, 8.8, 224, 2);
-    const noteLines = line.notes ? wrapText(line.notes, fontRegular, 7.6, 224, 2) : [];
+    const noteLines = combinedNote ? wrapText(combinedNote, fontRegular, 7.5, 224, 2) : [];
     const rowH = Math.max(26, 10 + titleLines.length * 11 + noteLines.length * 9.5 + 6);
 
     if (y - rowH < 96) {
@@ -604,39 +622,59 @@ async function buildOfficialPdf(opts: {
       textY -= 11;
     }
     for (const nl of noteLines) {
-      page.drawText(nl, { x: margin + 10, y: textY, size: 7.6, font: fontRegular, color: muted });
+      page.drawText(nl, {
+        x: margin + 10,
+        y: textY,
+        size: 7.5,
+        font: fontRegular,
+        color: isEstimate ? amberText : muted,
+      });
       textY -= 9.5;
     }
 
-    const typeLabel = LINE_TYPE_LABELS[line.line_type || ''] || 'Item';
-    page.drawText(typeLabel, {
-      x: margin + 245,
-      y: y - 14,
-      size: 8.2,
-      font: fontRegular,
-      color: muted,
-    });
+    const lineAmountMinor = line.amount_minor ?? 0;
+    const lineCurrency = line.currency || opts.currency;
+    let qtyNum = 1;
+    let qtyDisplay = '1';
 
-    const isEstimate = line.pricing_kind === 'estimate';
-    const badgeLabel = isEstimate ? 'Estimate' : 'Fixed';
-    const badgeW = fontBold.widthOfTextAtSize(badgeLabel, 7.3) + 12;
-    page.drawRectangle({
-      x: margin + 335,
-      y: y - 18,
-      width: badgeW,
-      height: 13.5,
-      color: isEstimate ? amberBg : emeraldBg,
-    });
-    page.drawText(badgeLabel, {
-      x: margin + 341,
-      y: y - 14,
-      size: 7.3,
-      font: fontBold,
-      color: isEstimate ? amberText : emeraldText,
-    });
+    if (typeof line.quantity === 'number' && line.quantity > 0) {
+      qtyNum = line.quantity;
+      qtyDisplay = line.unit
+        ? `${line.quantity.toLocaleString('en-US')} ${line.unit}`
+        : line.quantity.toLocaleString('en-US');
+    } else if (
+      line.line_type === 'product' &&
+      productLineCount === 1 &&
+      opts.requestQuantity &&
+      opts.requestQuantity > 0
+    ) {
+      qtyNum = opts.requestQuantity;
+      qtyDisplay = opts.requestUnit
+        ? `${opts.requestQuantity.toLocaleString('en-US')} ${opts.requestUnit}`
+        : opts.requestQuantity.toLocaleString('en-US');
+    }
 
-    const amtText = formatMoneyAscii(line.amount_minor ?? 0, line.currency || opts.currency);
-    drawRightAlignedText(page, amtText, rightEdge - 10, y - 14, fontMonoBold, 8.8, ink);
+    const unitPriceMinor = qtyNum > 0 ? Math.round(lineAmountMinor / qtyNum) : lineAmountMinor;
+
+    drawRightAlignedText(page, qtyDisplay, qtyColRightX, y - 14, fontRegular, 8.2, ink);
+    drawRightAlignedText(
+      page,
+      formatMoneyAscii(unitPriceMinor, lineCurrency),
+      unitPriceColRightX,
+      y - 14,
+      fontMono,
+      8.2,
+      muted
+    );
+    drawRightAlignedText(
+      page,
+      formatMoneyAscii(lineAmountMinor, lineCurrency),
+      amountColRightX,
+      y - 14,
+      fontMonoBold,
+      8.8,
+      ink
+    );
 
     page.drawLine({
       start: { x: margin, y: rowBottom },
@@ -665,44 +703,47 @@ async function buildOfficialPdf(opts: {
     const netSubtotal = opts.subtotalMinor ?? opts.totalMinor;
     const vatBps = opts.vatRateBps ?? 0;
     const vatAmt = opts.vatAmountMinor ?? 0;
-    const vatPctLabel =
-      vatBps > 0 ? `${(vatBps / 100).toFixed(vatBps % 100 === 0 ? 0 : 2)}%` : '0% (Exempt)';
 
-    page.drawText('Net Taxable Subtotal:', {
-      x: totalBoxX + 12,
-      y: y - 4,
-      size: 8.4,
-      font: fontRegular,
-      color: muted,
-    });
-    drawRightAlignedText(
-      page,
-      formatMoneyAscii(netSubtotal, opts.currency),
-      rightEdge - 12,
-      y - 4,
-      fontMonoBold,
-      8.6,
-      ink
-    );
-    y -= 15;
+    // Show Net Taxable Subtotal & Nigeria VAT lines ONLY when VAT is enabled (> 0%)
+    if (vatBps > 0) {
+      const vatPctLabel = `${(vatBps / 100).toFixed(vatBps % 100 === 0 ? 0 : 2)}%`;
 
-    page.drawText(`Nigeria VAT (${vatPctLabel} | Cat ${opts.vatCategoryCode || 'E'}):`, {
-      x: totalBoxX + 12,
-      y: y - 4,
-      size: 8.4,
-      font: fontRegular,
-      color: muted,
-    });
-    drawRightAlignedText(
-      page,
-      formatMoneyAscii(vatAmt, opts.currency),
-      rightEdge - 12,
-      y - 4,
-      fontMonoBold,
-      8.6,
-      ink
-    );
-    y -= 16;
+      page.drawText('Net Taxable Subtotal:', {
+        x: totalBoxX + 12,
+        y: y - 4,
+        size: 8.4,
+        font: fontRegular,
+        color: muted,
+      });
+      drawRightAlignedText(
+        page,
+        formatMoneyAscii(netSubtotal, opts.currency),
+        rightEdge - 12,
+        y - 4,
+        fontMonoBold,
+        8.6,
+        ink
+      );
+      y -= 15;
+
+      page.drawText(`Nigeria VAT (${vatPctLabel} | Cat ${opts.vatCategoryCode || 'S'}):`, {
+        x: totalBoxX + 12,
+        y: y - 4,
+        size: 8.4,
+        font: fontRegular,
+        color: muted,
+      });
+      drawRightAlignedText(
+        page,
+        formatMoneyAscii(vatAmt, opts.currency),
+        rightEdge - 12,
+        y - 4,
+        fontMonoBold,
+        8.6,
+        ink
+      );
+      y -= 16;
+    }
 
     if (opts.nrsIrn) {
       page.drawText(`NRS IRN: ${safePdfText(opts.nrsIrn, 38)}`, {
@@ -1036,30 +1077,43 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      const [{ data: profileRow }, { data: orgRow }, { data: paymentRow }, { data: taxProfile }] =
-        await Promise.all([
-          adminClient.from('profiles').select('full_name, email').eq('id', orderRow.user_id).maybeSingle(),
-          orderRow.organization_id
-            ? adminClient
-                .from('organizations')
-                .select('legal_name, tin, billing_address')
-                .eq('id', orderRow.organization_id)
-                .maybeSingle()
-            : Promise.resolve({ data: null }),
-          body.kind === 'receipt'
-            ? adminClient
-                .from('payments')
-                .select('transfer_reference, reviewed_at, review_notes')
-                .eq('id', docRow.payment_id)
-                .maybeSingle()
-            : Promise.resolve({ data: null }),
-          adminClient
-            .from('company_tax_profiles')
-            .select('*')
-            .eq('is_active', true)
-            .limit(1)
-            .maybeSingle(),
-        ]);
+      const [
+        { data: profileRow },
+        { data: orgRow },
+        { data: paymentRow },
+        { data: taxProfile },
+        { data: reqItems },
+      ] = await Promise.all([
+        adminClient.from('profiles').select('full_name, email').eq('id', orderRow.user_id).maybeSingle(),
+        orderRow.organization_id
+          ? adminClient
+              .from('organizations')
+              .select('legal_name, tin, billing_address')
+              .eq('id', orderRow.organization_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        body.kind === 'receipt'
+          ? adminClient
+              .from('payments')
+              .select('transfer_reference, reviewed_at, review_notes')
+              .eq('id', docRow.payment_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        adminClient
+          .from('company_tax_profiles')
+          .select('*')
+          .eq('is_active', true)
+          .limit(1)
+          .maybeSingle(),
+        adminClient
+          .from('request_items')
+          .select('quantity, unit')
+          .eq('request_id', orderRow.request_id)
+          .order('created_at', { ascending: true })
+          .limit(1),
+      ]);
+
+      const primaryReqItem = Array.isArray(reqItems) ? reqItems[0] : null;
 
       const docNumber =
         body.kind === 'invoice' ? String(docRow.invoice_number) : String(docRow.receipt_number);
@@ -1107,6 +1161,8 @@ Deno.serve(async (req: Request) => {
         nrsIrn: body.kind === 'invoice' ? docRow.nrs_irn ?? null : null,
         nrsCsid: body.kind === 'invoice' ? docRow.nrs_csid ?? null : null,
         nrsClearanceStatus: body.kind === 'invoice' ? docRow.nrs_clearance_status ?? 'ready' : null,
+        requestQuantity: primaryReqItem?.quantity ?? null,
+        requestUnit: primaryReqItem?.unit ?? null,
         lines: Array.isArray(orderRow.snapshot_lines) ? (orderRow.snapshot_lines as SnapshotLine[]) : [],
         bankName: body.kind === 'invoice' ? docRow.bank_name : null,
         accountName: body.kind === 'invoice' ? docRow.account_name : null,
