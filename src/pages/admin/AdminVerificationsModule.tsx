@@ -171,6 +171,14 @@ export const AdminVerificationsPage: React.FC = () => {
         return;
       }
 
+      try {
+        await supabase.functions.invoke('notify-kyb-reviewed', {
+          body: { submissionId: sub.id },
+        });
+      } catch {
+        // Decision and in-app notification are already saved in Postgres
+      }
+
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-kyb-queue'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-audit-log'] }),
@@ -179,8 +187,8 @@ export const AdminVerificationsPage: React.FC = () => {
         type: 'success',
         message:
           parsed.data.decision === 'approved'
-            ? `Business ${sub.cac_number} approved and marked verified. Customer notified.`
-            : `Submission ${sub.cac_number} marked as needing updates with your compliance notes.`,
+            ? `Business ${sub.cac_number} approved and marked verified. Customer emailed and notified.`
+            : `Submission ${sub.cac_number} marked as needing updates. Customer emailed with your compliance notes.`,
       });
     } catch (err) {
       setFeedback({

@@ -16,7 +16,9 @@ import { Button } from '../ui/Button.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import {
+  REQUEST_AND_CHAT_FILE_ACCEPT,
   getSignedDownloadUrl,
+  isSpreadsheetAttachment,
   uploadPrivateAsset,
   validateClientFile,
 } from '../../lib/storage.ts';
@@ -423,6 +425,7 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
                       <div className="pt-1 space-y-1.5">
                         {msgAttachments.map((att) => {
                           const isBusy = busyAttachmentId === att.id;
+                          const isSheet = isSpreadsheetAttachment(att.original_filename, att.mime_type);
                           return (
                             <div
                               key={att.id}
@@ -436,22 +439,27 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
                                 <div className="font-semibold truncate" title={att.original_filename}>
                                   {att.original_filename}
                                 </div>
-                                <div className="opacity-80">{formatFileSize(att.byte_size)}</div>
+                                <div className="opacity-80">
+                                  {formatFileSize(att.byte_size)}
+                                  {isSheet ? ' | Spreadsheet' : ''}
+                                </div>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleOpenAttachment(att, false)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
-                                >
-                                  {isBusy ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                  ) : (
-                                    <ExternalLink className="w-3 h-3" />
-                                  )}
-                                  <span>View</span>
-                                </button>
+                                {!isSheet && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleOpenAttachment(att, false)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <ExternalLink className="w-3 h-3" />
+                                    )}
+                                    <span>View</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   disabled={isBusy}
@@ -459,7 +467,12 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
                                   aria-label={`Download ${att.original_filename}`}
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
                                 >
-                                  <Download className="w-3 h-3" />
+                                  {isBusy && isSheet ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <Download className="w-3 h-3" />
+                                  )}
+                                  {isSheet && <span>Download</span>}
                                 </button>
                               </div>
                             </div>
@@ -581,7 +594,7 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+              accept={REQUEST_AND_CHAT_FILE_ACCEPT}
               onChange={handleSelectFile}
               className="hidden"
             />
@@ -589,8 +602,8 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSendingAny}
-              aria-label="Attach photo or PDF"
-              title="Attach private photo or PDF (max 10 MB)"
+              aria-label="Attach photo, PDF, or Excel/CSV spreadsheet"
+              title="Attach private photo, PDF, or Excel/CSV (max 10 MB)"
               className="h-[44px] w-[44px] flex-shrink-0 flex items-center justify-center rounded-xl border border-line-strong bg-surface-soft text-ink hover:bg-surface-subtle transition-colors"
             >
               <Paperclip className="w-4 h-4" />
@@ -629,7 +642,7 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
             </Button>
           </div>
           <p className="text-[11px] text-ink-muted">
-            Press Enter to send, Shift+Enter for a new line. Files use private signed links (JPG, PNG, WEBP, PDF up to 10 MB).
+            Press Enter to send, Shift+Enter for a new line. Files use private signed links (JPG, PNG, WEBP, PDF, XLSX, XLS, CSV up to 10 MB).
           </p>
         </form>
       ) : (

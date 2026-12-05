@@ -15,7 +15,11 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import { SOURCING_CATEGORIES, SOURCING_COUNTRIES } from '../../lib/sourcing.ts';
 import type { SourcingCategory, SourcingCountry } from '../../lib/sourcing.ts';
-import { uploadPrivateAsset, validateClientFile } from '../../lib/storage.ts';
+import {
+  REQUEST_AND_CHAT_FILE_ACCEPT,
+  uploadPrivateAsset,
+  validateClientFile,
+} from '../../lib/storage.ts';
 import {
   REQUEST_UNITS,
   buildSpecificationsJson,
@@ -692,13 +696,13 @@ export const RequestFormWizard: React.FC<RequestFormWizardProps> = ({
 
             <div>
               <label className="text-xs font-bold text-ink block mb-1.5">
-                Reference photos, artwork, or specification PDFs (optional)
+                Reference photos, PDF specs, or Excel/CSV item lists (optional)
               </label>
               <input
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                accept={REQUEST_AND_CHAT_FILE_ACCEPT}
                 onChange={handleFilePick}
                 className="hidden"
               />
@@ -709,10 +713,10 @@ export const RequestFormWizard: React.FC<RequestFormWizardProps> = ({
               >
                 <Upload className="w-6 h-6 text-ink-muted mx-auto mb-2" />
                 <span className="text-xs font-semibold text-ink block">
-                  Select reference photos or PDF specification sheets
+                  Select reference photos, PDF specs, or Excel/CSV spreadsheets
                 </span>
                 <span className="text-[11px] text-ink-muted block mt-0.5">
-                  JPG, PNG, WEBP, or PDF up to 10 MB each (max {MAX_FILES} files). Stored privately.
+                  JPG, PNG, WEBP, PDF, XLSX, XLS, or CSV up to 10 MB each (max {MAX_FILES} files). Stored privately.
                 </span>
               </button>
 

@@ -68,3 +68,12 @@ verify_jwt = true
 
 [functions.track-shipment]
 verify_jwt = false
+
+[functions.notify-order-created]
+verify_jwt = true
+
+[functions.notify-kyb-reviewed]
+verify_jwt = true
+
+[functions.send-unread-chat-reminders]
+verify_jwt = false

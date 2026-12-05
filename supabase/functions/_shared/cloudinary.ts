@@ -22,13 +22,19 @@ export interface PurposePolicy {
 
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const DOC_MIMES = ['application/pdf'] as const;
+const SPREADSHEET_MIMES = [
+  'text/csv',
+  'application/csv',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
 const VIDEO_MIMES = ['video/mp4', 'video/quicktime'] as const;
 
 export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
   request_reference: {
     maxBytes: 10 * 1024 * 1024,
-    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES],
-    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES, ...SPREADSHEET_MIMES],
+    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
   },
   artwork: {
     maxBytes: 15 * 1024 * 1024,
@@ -37,13 +43,13 @@ export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
   },
   spec_sheet: {
     maxBytes: 15 * 1024 * 1024,
-    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES],
-    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES, ...SPREADSHEET_MIMES],
+    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
   },
   chat_attachment: {
     maxBytes: 10 * 1024 * 1024,
-    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES],
-    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES, ...SPREADSHEET_MIMES],
+    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
   },
   kyb_document: {
     maxBytes: 10 * 1024 * 1024,
@@ -75,9 +81,29 @@ export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
   },
 };
 
+export function normalizeUploadMimeType(filename: string, rawMimeType: string): string {
+  const cleanMime = (rawMimeType ?? '').trim().toLowerCase();
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'csv' && (!cleanMime || cleanMime === 'text/plain' || cleanMime === 'application/octet-stream')) {
+    return 'text/csv';
+  }
+  if (ext === 'xlsx' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  }
+  if (ext === 'xls' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'application/vnd.ms-excel';
+  }
+  return cleanMime;
+}
+
 export function resolveCloudinaryResourceType(mimeType: string): CloudinaryResourceType {
   if (mimeType.startsWith('video/')) return 'video';
-  if (mimeType === 'application/pdf') return 'raw';
+  if (
+    mimeType === 'application/pdf' ||
+    (SPREADSHEET_MIMES as readonly string[]).includes(mimeType)
+  ) {
+    return 'raw';
+  }
   return 'image';
 }
 
@@ -101,8 +127,9 @@ export function validateUploadRequest(input: {
     return { ok: false, error: `File exceeds the ${maxMb} MB limit for ${input.purpose}` };
   }
 
-  if (!policy.allowedMimeTypes.includes(input.mimeType)) {
-    return { ok: false, error: `File type ${input.mimeType} is not allowed for ${input.purpose}` };
+  const effectiveMime = normalizeUploadMimeType(input.filename, input.mimeType);
+  if (!policy.allowedMimeTypes.includes(effectiveMime)) {
+    return { ok: false, error: `File type ${effectiveMime || 'unknown'} is not allowed for ${input.purpose}` };
   }
 
   const ext = input.filename.split('.').pop()?.toLowerCase() ?? '';
@@ -112,7 +139,7 @@ export function validateUploadRequest(input: {
 
   return {
     ok: true,
-    resourceType: resolveCloudinaryResourceType(input.mimeType),
+    resourceType: resolveCloudinaryResourceType(effectiveMime),
     policy,
   };
 }
@@ -192,13 +219,23 @@ export async function createSignedUploadPayload(opts: {
   const ext = opts.filename.split('.').pop()?.toLowerCase() ?? 'bin';
   const token = (opts.uniqueToken ?? crypto.randomUUID()).replace(/[^a-zA-Z0-9_-]/g, '');
   const folder = `besideshop/${opts.purpose}/${safeRecordId}`;
-  // For raw PDFs, include extension in public_id so Cloudinary preserves the filename format cleanly
+  // For raw documents (PDF, XLSX, XLS, CSV), preserve extension in public_id and omit allowed_formats
+  // because Cloudinary's allowed_formats parameter only applies to image/video uploads.
   const publicId =
     validation.resourceType === 'raw' ? `${token}.${ext}` : token;
-  const allowedFormats = validation.policy.allowedFormats.join(',');
+  const allowedFormats =
+    validation.resourceType === 'raw'
+      ? ''
+      : validation.policy.allowedFormats
+          .filter((fmt) =>
+            validation.resourceType === 'video'
+              ? ['mp4', 'mov'].includes(fmt)
+              : ['jpg', 'jpeg', 'png', 'webp'].includes(fmt)
+          )
+          .join(',');
 
-  const signedParams: Record<string, string | number> = {
-    allowed_formats: allowedFormats,
+  const signedParams: Record<string, string | number | undefined> = {
+    allowed_formats: allowedFormats || undefined,
     folder,
     public_id: publicId,
     timestamp,

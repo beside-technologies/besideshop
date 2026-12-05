@@ -133,7 +133,18 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
       }
 
       const row = Array.isArray(data) ? data[0] : data;
+      const orderId = row?.order_id as string | undefined;
       const orderRef = row?.order_reference as string | undefined;
+
+      if (orderId) {
+        try {
+          await supabase.functions.invoke('notify-order-created', {
+            body: { orderId },
+          });
+        } catch {
+          // Order and Tax Invoice are already created atomically in Postgres
+        }
+      }
 
       setConfirmOpen(false);
       await onQuoteUpdated();

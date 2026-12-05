@@ -336,6 +336,7 @@ export interface MessageRow {
   sender_user_id: string;
   sender_is_staff: boolean;
   body: string;
+  reminder_email_sent_at?: string | null;
   created_at: string;
   updated_at: string;
 }

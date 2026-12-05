@@ -19,7 +19,9 @@ import {
   formatSpecLabel,
 } from '../../lib/requestValidation.ts';
 import {
+  REQUEST_AND_CHAT_FILE_ACCEPT,
   getSignedDownloadUrl,
+  isSpreadsheetAttachment,
   uploadPrivateAsset,
   validateClientFile,
 } from '../../lib/storage.ts';
@@ -325,7 +327,7 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                  accept={REQUEST_AND_CHAT_FILE_ACCEPT}
                   onChange={handleAddAttachment}
                   className="hidden"
                 />
@@ -381,39 +383,49 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
 
           {referenceAttachments.length === 0 ? (
             <p className="text-sm text-ink-muted">
-              No reference photos or PDFs attached to this request yet.
+              No reference photos, PDFs, or Excel/CSV spreadsheets attached to this request yet.
             </p>
           ) : (
             <ul className="space-y-2.5">
               {referenceAttachments.map((att) => {
                 const isBusy = downloadingId === att.id;
+                const isSheet = isSpreadsheetAttachment(att.original_filename, att.mime_type);
                 return (
                   <li
                     key={att.id}
                     className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-surface-soft border border-line text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-ink truncate" title={att.original_filename}>
-                        {att.original_filename}
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-ink truncate" title={att.original_filename}>
+                          {att.original_filename}
+                        </span>
+                        {isSheet && (
+                          <span className="px-1.5 py-0.5 rounded bg-tint text-accent text-[10px] font-bold flex-shrink-0">
+                            Spreadsheet
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-ink-muted">
                         {formatFileSize(att.byte_size)} | Private signed access
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleOpenAttachment(att, false)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-surface-subtle text-ink font-semibold"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        )}
-                        <span>View</span>
-                      </button>
+                      {!isSheet && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleOpenAttachment(att, false)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-surface-subtle text-ink font-semibold"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          )}
+                          <span>View</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={isBusy}
@@ -421,7 +433,12 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-surface-subtle text-ink font-semibold"
                         aria-label={`Download ${att.original_filename}`}
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        {isBusy && isSheet ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        {isSheet && <span>Download</span>}
                       </button>
                     </div>
                   </li>

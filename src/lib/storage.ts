@@ -32,7 +32,7 @@ const SignedUploadResponseSchema = z.object({
   publicId: z.string().min(1),
   resourceType: z.enum(['image', 'raw', 'video']),
   type: z.literal('authenticated'),
-  allowedFormats: z.string().min(1),
+  allowedFormats: z.string(),
   maxBytes: z.number().int().positive(),
 });
 
@@ -51,20 +51,89 @@ export interface UploadedPrivateAsset {
   byteSize: number;
 }
 
-const CLIENT_LIMITS: Record<UploadPurpose, { maxBytes: number; mimes: readonly string[] }> = {
-  request_reference: { maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
-  artwork: { maxBytes: 15 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
-  spec_sheet: { maxBytes: 15 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
-  chat_attachment: { maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
-  kyb_document: { maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
-  payment_proof: { maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
+const IMAGE_AND_PDF_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+const SPREADSHEET_MIMES = [
+  'text/csv',
+  'application/csv',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+
+export const REQUEST_AND_CHAT_FILE_ACCEPT =
+  '.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv,image/jpeg,image/png,image/webp,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const CLIENT_LIMITS: Record<
+  UploadPurpose,
+  { maxBytes: number; mimes: readonly string[]; extensions: readonly string[] }
+> = {
+  request_reference: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES, ...SPREADSHEET_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
+  },
+  artwork: {
+    maxBytes: 15 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+  },
+  spec_sheet: {
+    maxBytes: 15 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES, ...SPREADSHEET_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
+  },
+  chat_attachment: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES, ...SPREADSHEET_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
+  },
+  kyb_document: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+  },
+  payment_proof: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+  },
   inspection_evidence: {
     maxBytes: 50 * 1024 * 1024,
-    mimes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'application/pdf'],
+    mimes: [...IMAGE_AND_PDF_MIMES, 'video/mp4', 'video/quicktime'],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'pdf'],
   },
-  invoice_pdf: { maxBytes: 10 * 1024 * 1024, mimes: ['application/pdf'] },
-  receipt_pdf: { maxBytes: 10 * 1024 * 1024, mimes: ['application/pdf'] },
+  invoice_pdf: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: ['application/pdf'],
+    extensions: ['pdf'],
+  },
+  receipt_pdf: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: ['application/pdf'],
+    extensions: ['pdf'],
+  },
 };
+
+export function normalizeClientMimeType(file: Pick<File, 'name' | 'type'>): string {
+  const cleanMime = (file.type ?? '').trim().toLowerCase();
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'csv' && (!cleanMime || cleanMime === 'text/plain' || cleanMime === 'application/octet-stream')) {
+    return 'text/csv';
+  }
+  if (ext === 'xlsx' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  }
+  if (ext === 'xls' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'application/vnd.ms-excel';
+  }
+  return cleanMime;
+}
+
+export function isSpreadsheetAttachment(filename: string, mimeType?: string | null): boolean {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') return true;
+  const cleanMime = (mimeType ?? '').trim().toLowerCase();
+  return (SPREADSHEET_MIMES as readonly string[]).includes(cleanMime);
+}
 
 export function validateClientFile(file: File, purpose: UploadPurpose): void {
   const limit = CLIENT_LIMITS[purpose];
@@ -75,8 +144,13 @@ export function validateClientFile(file: File, purpose: UploadPurpose): void {
     const maxMb = Math.round(limit.maxBytes / (1024 * 1024));
     throw new Error(`File must be smaller than ${maxMb} MB.`);
   }
-  if (!limit.mimes.includes(file.type)) {
-    throw new Error(`File type ${file.type || 'unknown'} is not accepted for this upload.`);
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (!ext || !limit.extensions.includes(ext)) {
+    throw new Error(`File extension .${ext || 'unknown'} is not accepted for this upload.`);
+  }
+  const effectiveMime = normalizeClientMimeType(file);
+  if (!limit.mimes.includes(effectiveMime)) {
+    throw new Error(`File type ${effectiveMime || 'unknown'} is not accepted for this upload.`);
   }
 }
 
@@ -93,12 +167,14 @@ export async function uploadPrivateAsset(opts: {
     throw new Error('Backend storage is not connected yet.');
   }
 
+  const effectiveMime = normalizeClientMimeType(opts.file);
+
   const { data, error } = await supabase.functions.invoke('cloudinary-sign-upload', {
     body: {
       purpose: opts.purpose,
       recordId: opts.recordId,
       filename: opts.file.name,
-      mimeType: opts.file.type,
+      mimeType: effectiveMime,
       byteSize: opts.file.size,
     },
   });
@@ -117,7 +193,9 @@ export async function uploadPrivateAsset(opts: {
   formData.append('folder', signed.folder);
   formData.append('public_id', signed.publicId);
   formData.append('type', signed.type);
-  formData.append('allowed_formats', signed.allowedFormats);
+  if (signed.allowedFormats) {
+    formData.append('allowed_formats', signed.allowedFormats);
+  }
 
   const uploadResult = await new Promise<{ public_id: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -153,7 +231,7 @@ export async function uploadPrivateAsset(opts: {
     cloudinaryResourceType: signed.resourceType,
     cloudinaryDeliveryType: 'authenticated',
     originalFilename: opts.file.name,
-    mimeType: opts.file.type,
+    mimeType: effectiveMime,
     byteSize: opts.file.size,
   };
 }
