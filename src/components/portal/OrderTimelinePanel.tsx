@@ -8,9 +8,13 @@ import {
   ExternalLink,
   FileText,
   Film,
+  Globe,
   Loader2,
+  MapPin,
+  PackageCheck,
   RotateCcw,
   ShieldCheck,
+  Truck,
   X,
 } from 'lucide-react';
 import { Button } from '../ui/Button.tsx';
@@ -26,6 +30,7 @@ import {
   reorderFormSchema,
   sampleDecisionSchema,
 } from '../../lib/fulfilmentValidation.ts';
+import { buildCarrierTrackingLink } from '../../lib/carrierTracking.ts';
 import type {
   EvidenceRow,
   OrderMilestoneRow,
@@ -50,6 +55,42 @@ function formatDateTime(iso: string): string {
     }).format(new Date(iso));
   } catch {
     return iso;
+  }
+}
+
+function describeCargoLocation(order: OrderRow): string {
+  const originLabel = order.origin_warehouse_location
+    ? `${order.origin_warehouse_location}${order.origin_country ? ` (${order.origin_country})` : ''}`
+    : order.origin_country
+      ? `${order.origin_country} consolidation warehouse`
+      : 'overseas origin warehouse';
+
+  switch (order.status) {
+    case 'awaiting_payment':
+    case 'payment_review':
+      return 'Order awaiting cleared bank transfer confirmation before supplier purchase starts.';
+    case 'paid':
+    case 'purchasing':
+      return `Supplier purchase confirmed${order.origin_country ? ` in ${order.origin_country}` : ''}; goods are not yet at the origin warehouse.`;
+    case 'sample_approval':
+    case 'production':
+      return `Goods are with the factory${order.origin_country ? ` in ${order.origin_country}` : ''} prior to consolidation warehouse drop-off.`;
+    case 'origin_warehouse':
+      return `Cargo has been received at ${originLabel} and is being prepared for pre-shipment inspection and dispatch to Nigeria.`;
+    case 'inspection':
+      return `Cargo is at ${originLabel} undergoing pre-shipment quantity and quality inspection before departure.`;
+    case 'shipping':
+      return `Cargo has departed ${order.origin_country || 'origin'} and is currently in transit to Nigeria${order.carrier_name ? ` via ${order.carrier_name}` : ''}.`;
+    case 'customs':
+      return 'Cargo has arrived in Nigeria and is undergoing port and tariff-code customs clearing.';
+    case 'out_for_delivery':
+      return `Cargo cleared Nigerian customs and is out for final delivery to ${order.delivery_city}.`;
+    case 'delivered':
+      return `Order delivered to ${order.delivery_city}.`;
+    case 'cancelled':
+      return 'Order cancelled.';
+    case 'disputed':
+      return 'Order flagged for resolution review with the BesideShop team.';
   }
 }
 
@@ -84,6 +125,7 @@ export const OrderTimelinePanel: React.FC<OrderTimelinePanelProps> = ({
 
   const progress = computeOrderTimelineProgress(order.status, order.is_custom_production);
   const currentMeta = ORDER_STATUS_META[order.status];
+  const carrierLink = buildCarrierTrackingLink(order.carrier_name, order.tracking_number);
   const sortedSamples = [...sampleApprovals].sort((a, b) => b.round_number - a.round_number);
   const sortedMilestones = [...milestones].sort(
     (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)
@@ -363,6 +405,105 @@ export const OrderTimelinePanel: React.FC<OrderTimelinePanelProps> = ({
             </ol>
           </>
         )}
+      </div>
+
+      {/* Live Logistics & Origin Warehouse Tracker Card */}
+      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Truck className="w-4 h-4 text-accent" />
+            <h2 className="text-base font-bold text-ink">
+              Shipment & warehouse status
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {order.tracking_number && (
+              <span className="font-mono text-xs font-bold text-ink bg-surface-soft border border-line px-2.5 py-1 rounded-lg">
+                Tracking: {order.tracking_number}
+              </span>
+            )}
+            {carrierLink && (
+              <a
+                href={carrierLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-lg bg-brand text-brand-ink text-xs font-bold hover:opacity-95 transition-opacity"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>
+                  {carrierLink.isUniversalFallback
+                    ? 'Check via 17TRACK'
+                    : `Track live on ${carrierLink.carrierLabel}`}
+                </span>
+              </a>
+            )}
+          </div>
+        </div>
+
+        <p className="text-xs sm:text-sm text-ink bg-surface-soft border border-line rounded-xl px-4 py-3 leading-relaxed">
+          {describeCargoLocation(order)}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="p-3 rounded-xl bg-surface-soft border border-line space-y-1">
+            <div className="inline-flex items-center gap-1 text-ink-muted font-semibold">
+              <Globe className="w-3.5 h-3.5" />
+              <span>Origin & Warehouse</span>
+            </div>
+            <div className="font-bold text-ink">
+              {order.origin_warehouse_location || order.origin_country || 'Assigned upon dispatch'}
+            </div>
+            {order.origin_warehouse_location && order.origin_country && (
+              <div className="text-[11px] text-ink-muted">{order.origin_country}</div>
+            )}
+          </div>
+
+          <div className="p-3 rounded-xl bg-surface-soft border border-line space-y-1">
+            <div className="inline-flex items-center gap-1 text-ink-muted font-semibold">
+              <Truck className="w-3.5 h-3.5" />
+              <span>Carrier / Line</span>
+            </div>
+            <div className="font-bold text-ink">
+              {order.carrier_name || 'Confirmed at booking'}
+            </div>
+            {order.estimated_arrival_date && (
+              <div className="text-[11px] text-ink-muted">
+                ETA Nigeria: {order.estimated_arrival_date}
+              </div>
+            )}
+          </div>
+
+          <div className="p-3 rounded-xl bg-surface-soft border border-line space-y-1">
+            <div className="inline-flex items-center gap-1 text-ink-muted font-semibold">
+              <PackageCheck className="w-3.5 h-3.5" />
+              <span>Warehouse / Export</span>
+            </div>
+            <div className="text-[11px] text-ink">
+              Received:{' '}
+              <strong>
+                {order.warehouse_received_at ? formatDateTime(order.warehouse_received_at) : 'Pending'}
+              </strong>
+            </div>
+            <div className="text-[11px] text-ink">
+              Departed:{' '}
+              <strong>
+                {order.departed_origin_at ? formatDateTime(order.departed_origin_at) : 'Pending'}
+              </strong>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-surface-soft border border-line space-y-1">
+            <div className="inline-flex items-center gap-1 text-ink-muted font-semibold">
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Nigeria Destination</span>
+            </div>
+            <div className="font-bold text-ink">{order.delivery_city}</div>
+            <div className="text-[11px] text-ink-muted">
+              Arrived NG:{' '}
+              {order.arrived_nigeria_at ? formatDateTime(order.arrived_nigeria_at) : 'In progress'}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Sample Approval Rounds (shown when custom order has any sample rounds) */}

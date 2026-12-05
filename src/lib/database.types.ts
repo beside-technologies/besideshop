@@ -28,6 +28,7 @@ export type OrderStatus =
   | 'purchasing'
   | 'sample_approval'
   | 'production'
+  | 'origin_warehouse'
   | 'inspection'
   | 'shipping'
   | 'customs'
@@ -80,6 +81,58 @@ export interface OrganizationRow {
   tin: string | null;
   billing_address: string | null;
   kyb_status: KybStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export type KybEntityType = 'bn_business_name' | 'rc_company' | 'it_trustees';
+export type KybSubmissionStatus = 'pending' | 'approved' | 'rejected';
+export type KybDocKind =
+  | 'cac_certificate'
+  | 'cac_status_report'
+  | 'tin_certificate'
+  | 'director_id'
+  | 'address_proof'
+  | 'supporting_doc';
+
+export interface KybSubmissionRow {
+  id: string;
+  organization_id: string;
+  submitted_by: string;
+  entity_type: KybEntityType;
+  cac_number: string;
+  tin: string | null;
+  tin_on_cac_certificate: boolean;
+  signatory_name: string;
+  signatory_role: string;
+  storage_provider: 'cloudinary';
+  cloudinary_public_id: string;
+  cloudinary_resource_type: 'image' | 'raw';
+  cloudinary_delivery_type: 'authenticated';
+  original_filename: string;
+  mime_type: string;
+  byte_size: number;
+  status: KybSubmissionStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KybDocumentRow {
+  id: string;
+  submission_id: string;
+  organization_id: string;
+  doc_kind: KybDocKind;
+  storage_provider: 'cloudinary';
+  cloudinary_public_id: string;
+  cloudinary_resource_type: 'image' | 'raw';
+  cloudinary_delivery_type: 'authenticated';
+  original_filename: string;
+  mime_type: string;
+  byte_size: number;
+  uploaded_by: string;
   created_at: string;
   updated_at: string;
 }
@@ -199,6 +252,7 @@ export interface PublicInquiryRow {
 
 export interface SupplierRow {
   id: string;
+  supplier_code?: string;
   name: string;
   country: string;
   contact_name: string | null;
@@ -210,6 +264,56 @@ export interface SupplierRow {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface SupplierContactVaultRow {
+  supplier_id: string;
+  real_legal_name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  factory_address: string | null;
+  private_notes: string;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupplierAccessGrantRow {
+  id: string;
+  supplier_id: string;
+  grantee_user_id: string;
+  granted_by: string;
+  purpose_reason: string;
+  expires_at: string;
+  revoked_at: string | null;
+  max_reveals: number;
+  reveal_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupplierRevealLogRow {
+  id: string;
+  supplier_id: string;
+  grant_id: string | null;
+  actor_user_id: string;
+  actor_role: string;
+  reason: string;
+  created_at: string;
+}
+
+export interface RevealedSupplierContact {
+  supplier_code: string;
+  alias_name: string;
+  real_legal_name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  factory_address: string | null;
+  private_notes: string;
+  expires_at: string | null;
+  reveals_remaining: number;
 }
 
 export interface SupplierQuoteCostRow {
@@ -270,6 +374,10 @@ export interface QuoteOptionRow {
   currency: string;
   total_minor: number;
   delivery_window_note: string;
+  comparison_rationale?: string;
+  quality_tier?: string;
+  warranty_note?: string;
+  is_recommended?: boolean;
   is_selected: boolean;
   created_at: string;
   updated_at: string;
@@ -313,6 +421,14 @@ export interface OrderRow {
   is_custom_production: boolean;
   status: OrderStatus;
   assigned_staff_id: string | null;
+  origin_country?: string | null;
+  origin_warehouse_location?: string | null;
+  carrier_name?: string | null;
+  tracking_number?: string | null;
+  estimated_arrival_date?: string | null;
+  warehouse_received_at?: string | null;
+  departed_origin_at?: string | null;
+  arrived_nigeria_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -412,12 +528,46 @@ export interface PaymentEventRow {
   updated_at: string;
 }
 
+export interface CompanyTaxProfileRow {
+  id: string;
+  legal_name: string;
+  trading_name: string;
+  nrs_tax_id: string;
+  cac_rc_number: string;
+  registered_address: string;
+  contact_email: string;
+  vat_registered: boolean;
+  default_vat_rate_bps: number;
+  vat_category_code: 'S' | 'Z' | 'E';
+  is_active: boolean;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface InvoiceRow {
   id: string;
   invoice_number: string;
   order_id: string;
   currency: string;
   total_minor: number;
+  invoice_type_code?: string;
+  supply_date?: string;
+  subtotal_minor?: number;
+  vat_rate_bps?: number;
+  vat_amount_minor?: number;
+  vat_category_code?: 'S' | 'Z' | 'E';
+  supplier_legal_name?: string;
+  supplier_tax_id?: string;
+  supplier_cac_number?: string;
+  supplier_address?: string;
+  buyer_legal_name?: string;
+  buyer_tax_id?: string;
+  buyer_address?: string;
+  nrs_irn?: string | null;
+  nrs_csid?: string | null;
+  nrs_clearance_status?: 'ready' | 'submitted' | 'cleared';
+  nrs_cleared_at?: string | null;
   bank_name: string | null;
   account_name: string | null;
   account_number: string | null;

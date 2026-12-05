@@ -12,6 +12,7 @@ interface NavbarProps {
 const NAV_LINKS = [
   { to: '/how-it-works', homeSectionId: 'how-it-works', label: 'How It Works' },
   { to: '/pricing', homeSectionId: 'calculator', label: 'Pricing' },
+  { to: '/track', homeSectionId: '', label: 'Track Order' },
   { to: '/faq', homeSectionId: 'faqs', label: 'FAQ' },
   { to: '/contact', homeSectionId: '', label: 'Contact' },
 ];

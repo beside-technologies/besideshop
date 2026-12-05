@@ -32,6 +32,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: Statu
   purchasing: { label: 'Purchasing', tone: 'info' },
   sample_approval: { label: 'Sample approval', tone: 'warning' },
   production: { label: 'In production', tone: 'info' },
+  origin_warehouse: { label: 'At origin warehouse', tone: 'info' },
   inspection: { label: 'Inspection', tone: 'info' },
   shipping: { label: 'In transit', tone: 'info' },
   customs: { label: 'Customs clearing', tone: 'warning' },
@@ -158,6 +159,10 @@ export const quoteOptionPayloadSchema = z
     shipping_mode: z.enum(['air', 'sea', 'courier', 'local']),
     currency: z.string().regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code.'),
     delivery_window_note: z.string().trim().max(180).default(''),
+    comparison_rationale: z.string().trim().max(1200).default(''),
+    quality_tier: z.string().trim().max(80).default(''),
+    warranty_note: z.string().trim().max(160).default(''),
+    is_recommended: z.boolean().default(false),
     lines: z.array(quoteLinePayloadSchema).min(1, 'Every option needs at least one cost line item.').max(30),
   })
   .superRefine((opt, ctx) => {

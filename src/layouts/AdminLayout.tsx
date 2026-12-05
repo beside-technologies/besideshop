@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   ClipboardList,
   Package,
+  BarChart3,
   CreditCard,
   ShieldCheck,
   Building2,
@@ -25,6 +26,7 @@ import { canAccessAdminRoute, STAFF_ROLE_DEFINITIONS } from '../lib/rbac.ts';
 const ADMIN_NAV = [
   { to: '/admin', label: 'Request queue', icon: ClipboardList, end: true },
   { to: '/admin/orders', label: 'Orders', icon: Package },
+  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/admin/payments', label: 'Payments & Banks', icon: CreditCard },
   { to: '/admin/verifications', label: 'KYB review', icon: ShieldCheck },
   { to: '/admin/suppliers', label: 'Suppliers', icon: Building2 },

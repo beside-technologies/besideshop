@@ -27,6 +27,8 @@ import { RequestFormWizard } from '../../components/portal/NewRequestModal.tsx';
 import { OrderPaymentPanel } from '../../components/portal/OrderPaymentPanel.tsx';
 import { OrderTimelinePanel } from '../../components/portal/OrderTimelinePanel.tsx';
 import { OrderChatPanel } from '../../components/portal/OrderChatPanel.tsx';
+import { BusinessVerificationModule } from '../../components/portal/BusinessVerificationModule.tsx';
+import { ProcurementAnalyticsModule } from '../../components/portal/ProcurementAnalyticsModule.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlock.tsx';
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
@@ -2066,57 +2068,6 @@ export const AccountPage: React.FC = () => {
   );
 };
 
-export const BusinessVerificationPage: React.FC = () => {
-  const { profile, organization } = useAuth();
-  const isBusiness = profile?.account_type === 'business';
-  const kybBadge = kybBadgeProps(organization?.kyb_status);
+export const BusinessVerificationPage: React.FC = () => <BusinessVerificationModule />;
 
-  if (!isBusiness) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            Business Verification (KYB)
-          </h1>
-          <p className="text-sm text-ink-muted mt-1">
-            Only needed for registered Business accounts requesting corporate tax invoices or credit terms.
-          </p>
-        </div>
-        <EmptyState
-          title="Not required for Individual accounts"
-          description="You can submit sourcing requests and place orders without CAC or TIN documents. If you operate as a business later, switch your account type to Business in Account settings."
-          actionNode={
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <LinkButton to="/app" variant="primary">
-                Back to dashboard
-              </LinkButton>
-              <LinkButton to="/app/account" variant="secondary">
-                Account settings
-              </LinkButton>
-            </div>
-          }
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            Business Verification (KYB)
-          </h1>
-          <p className="text-sm text-ink-muted mt-1">
-            Submit CAC and TIN documents when your organisation needs corporate tax invoices or credit terms.
-          </p>
-        </div>
-        <StatusBadge tone={kybBadge.tone} label={kybBadge.label} />
-      </div>
-      <EmptyState
-        title="Verification submission connects in Phase 10"
-        description="No documents are required to start requesting quotes today. Verified corporate status is granted only after compliance staff review."
-      />
-    </div>
-  );
-};
+export const AnalyticsPage: React.FC = () => <ProcurementAnalyticsModule />;

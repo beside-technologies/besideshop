@@ -32,6 +32,7 @@ import {
   PAYMENT_STATUS_META,
   paymentProofFormSchema,
 } from '../../lib/paymentValidation.ts';
+import { buildNrsUblJsonPayload, formatVatRateFromBps } from '../../lib/nrsInvoice.ts';
 import type {
   InvoiceRow,
   OrderRow,
@@ -103,6 +104,18 @@ export const OrderPaymentPanel: React.FC<OrderPaymentPanelProps> = ({
     } catch {
       setCopiedField(null);
     }
+  };
+
+  const handleDownloadNrsJson = () => {
+    if (!invoice) return;
+    const payload = buildNrsUblJsonPayload(invoice, order);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${invoice.invoice_number}-NRS-UBL.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleOpenOfficialDoc = async (
@@ -304,25 +317,36 @@ export const OrderPaymentPanel: React.FC<OrderPaymentPanelProps> = ({
           </div>
 
           {invoice && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busyDocId === `invoice-${invoice.id}`}
-              onClick={() => void handleOpenOfficialDoc('invoice', invoice.id, true)}
-              className="min-h-[38px] text-xs px-3.5 py-2"
-            >
-              {busyDocId === `invoice-${invoice.id}` ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Preparing PDF...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download Invoice PDF</span>
-                </>
-              )}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyDocId === `invoice-${invoice.id}`}
+                onClick={() => void handleOpenOfficialDoc('invoice', invoice.id, true)}
+                className="min-h-[38px] text-xs px-3.5 py-2"
+              >
+                {busyDocId === `invoice-${invoice.id}` ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Preparing PDF...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Invoice PDF</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleDownloadNrsJson}
+                className="min-h-[38px] text-xs px-3 py-2"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>NRS JSON</span>
+              </Button>
+            </div>
           )}
         </div>
 
@@ -381,6 +405,33 @@ export const OrderPaymentPanel: React.FC<OrderPaymentPanelProps> = ({
                 )}
                 <span>{copiedField === 'ref' ? 'Copied' : 'Copy'}</span>
               </button>
+            </div>
+            <div className="sm:col-span-2 pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <div className="text-ink-muted">Net taxable subtotal</div>
+                <div className="font-mono font-bold text-ink">
+                  {formatMinorMoney(invoice.subtotal_minor ?? invoice.total_minor, invoice.currency)}
+                </div>
+              </div>
+              <div>
+                <div className="text-ink-muted">
+                  Nigeria VAT ({formatVatRateFromBps(invoice.vat_rate_bps)} | Cat{' '}
+                  {invoice.vat_category_code || 'E'})
+                </div>
+                <div className="font-mono font-bold text-ink">
+                  {formatMinorMoney(invoice.vat_amount_minor ?? 0, invoice.currency)}
+                </div>
+              </div>
+              <div>
+                <div className="text-ink-muted">NRS e-invoice status</div>
+                <div className="font-semibold text-ink">
+                  {invoice.nrs_irn
+                    ? `Cleared (${invoice.nrs_irn})`
+                    : invoice.supplier_tax_id
+                      ? `NRS-structured (Tax ID ${invoice.supplier_tax_id})`
+                      : 'NRS-structured commercial invoice'}
+                </div>
+              </div>
             </div>
           </div>
         ) : (

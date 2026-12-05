@@ -24,6 +24,7 @@ describe('Phase 9: Visual timeline stage logic (off-the-shelf vs custom producti
       'payment_review',
       'paid',
       'purchasing',
+      'origin_warehouse',
       'inspection',
       'shipping',
       'customs',
@@ -38,7 +39,8 @@ describe('Phase 9: Visual timeline stage logic (off-the-shelf vs custom producti
     expect(stages).toContain('production');
     expect(stages.indexOf('sample_approval')).toBe(stages.indexOf('purchasing') + 1);
     expect(stages.indexOf('production')).toBe(stages.indexOf('sample_approval') + 1);
-    expect(stages.indexOf('inspection')).toBe(stages.indexOf('production') + 1);
+    expect(stages.indexOf('origin_warehouse')).toBe(stages.indexOf('production') + 1);
+    expect(stages.indexOf('inspection')).toBe(stages.indexOf('origin_warehouse') + 1);
   });
 
   it('computes accurate progress percentages and flags cancelled/disputed orders', () => {

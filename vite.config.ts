@@ -10,4 +10,17 @@ export default defineConfig({
     port: 3000,
     open: false,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'supabase-vendor': ['@supabase/supabase-js'],
+          'query-vendor': ['@tanstack/react-query'],
+          'validation-vendor': ['zod'],
+          'icons-vendor': ['lucide-react'],
+        },
+      },
+    },
+  },
 });

@@ -55,6 +55,13 @@ import {
   evidenceMetaSchema,
   milestoneFormSchema,
 } from '../../lib/fulfilmentValidation.ts';
+import { SOURCING_COUNTRIES } from '../../lib/sourcing.ts';
+import { POPULAR_CARRIERS } from '../../lib/carrierTracking.ts';
+import {
+  buildNrsUblJsonPayload,
+  nrsClearanceSchema,
+  orderLogisticsSchema,
+} from '../../lib/nrsInvoice.ts';
 import type {
   EvidenceKind,
   EvidenceRow,
@@ -174,6 +181,7 @@ export const AdminOrdersPage: React.FC = () => {
               'purchasing',
               'sample_approval',
               'production',
+              'origin_warehouse',
               'inspection',
               'shipping',
               'customs',
@@ -282,6 +290,7 @@ export const AdminOrderDetailPage: React.FC = () => {
     | 'purchasing'
     | 'sample_approval'
     | 'production'
+    | 'origin_warehouse'
     | 'inspection'
     | 'shipping'
     | 'customs'
@@ -299,6 +308,20 @@ export const AdminOrderDetailPage: React.FC = () => {
   const [sendMilestoneEmail, setSendMilestoneEmail] = useState(true);
   const [savingMilestone, setSavingMilestone] = useState(false);
   const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
+
+  // Origin warehouse & freight tracking state
+  const [originCountry, setOriginCountry] = useState('');
+  const [warehouseLocation, setWarehouseLocation] = useState('');
+  const [carrierName, setCarrierName] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [estimatedArrivalDate, setEstimatedArrivalDate] = useState('');
+  const [savingLogistics, setSavingLogistics] = useState(false);
+
+  // NRS IRN clearance editor state
+  const [nrsInvoiceId, setNrsInvoiceId] = useState<string | null>(null);
+  const [nrsIrnInput, setNrsIrnInput] = useState('');
+  const [nrsCsidInput, setNrsCsidInput] = useState('');
+  const [savingNrs, setSavingNrs] = useState(false);
 
   // Sample approval round state
   const [sampleRoundSummary, setSampleRoundSummary] = useState('');
@@ -399,7 +422,13 @@ export const AdminOrderDetailPage: React.FC = () => {
 
   useEffect(() => {
     if (detailQuery.data?.order) {
-      setIsCustomProduction(detailQuery.data.order.is_custom_production);
+      const ord = detailQuery.data.order;
+      setIsCustomProduction(ord.is_custom_production);
+      setOriginCountry(ord.origin_country ?? '');
+      setWarehouseLocation(ord.origin_warehouse_location ?? '');
+      setCarrierName(ord.carrier_name ?? '');
+      setTrackingNumber(ord.tracking_number ?? '');
+      setEstimatedArrivalDate(ord.estimated_arrival_date ?? '');
     }
   }, [detailQuery.data?.order]);
 
@@ -716,6 +745,120 @@ export const AdminOrderDetailPage: React.FC = () => {
     }
   };
 
+  const handleSaveLogistics = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!detailQuery.data?.order) return;
+
+    setFeedback(null);
+    const parsed = orderLogisticsSchema.safeParse({
+      originCountry,
+      originWarehouseLocation: warehouseLocation,
+      carrierName,
+      trackingNumber,
+      estimatedArrivalDate,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: 'error',
+        message: parsed.error.issues[0]?.message ?? 'Please check logistics fields.',
+      });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setSavingLogistics(true);
+    try {
+      const { error } = await supabase.rpc('update_order_logistics', {
+        p_order_id: detailQuery.data.order.id,
+        p_origin_country: parsed.data.originCountry || null,
+        p_origin_warehouse_location: parsed.data.originWarehouseLocation || null,
+        p_carrier_name: parsed.data.carrierName || null,
+        p_tracking_number: parsed.data.trackingNumber || null,
+        p_estimated_arrival_date: parsed.data.estimatedArrivalDate || null,
+      });
+      if (error) {
+        setFeedback({ type: 'error', message: error.message });
+        return;
+      }
+
+      await invalidateOrderQueries();
+      setFeedback({
+        type: 'success',
+        message: 'Shipment warehouse, carrier, tracking number, and ETA updated on customer order page.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Unable to save shipment details.',
+      });
+    } finally {
+      setSavingLogistics(false);
+    }
+  };
+
+  const handleDownloadNrsJson = (inv: InvoiceRow) => {
+    if (!detailQuery.data?.order) return;
+    const payload = buildNrsUblJsonPayload(inv, detailQuery.data.order);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${inv.invoice_number}-NRS-UBL.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSaveNrsClearance = async (invoiceId: string) => {
+    setFeedback(null);
+    const parsed = nrsClearanceSchema.safeParse({
+      nrsIrn: nrsIrnInput,
+      nrsCsid: nrsCsidInput,
+      status: 'cleared',
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: 'error',
+        message: parsed.error.issues[0]?.message ?? 'Enter a valid NRS IRN.',
+      });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setSavingNrs(true);
+    try {
+      const { error } = await supabase.rpc('record_invoice_nrs_clearance', {
+        p_invoice_id: invoiceId,
+        p_nrs_irn: parsed.data.nrsIrn,
+        p_nrs_csid: parsed.data.nrsCsid,
+        p_status: 'cleared',
+      });
+      if (error) {
+        setFeedback({ type: 'error', message: error.message });
+        return;
+      }
+
+      setNrsInvoiceId(null);
+      setNrsIrnInput('');
+      setNrsCsidInput('');
+      await invalidateOrderQueries();
+      setFeedback({
+        type: 'success',
+        message: 'NRS IRN clearance recorded. Next PDF download will include the official NRS IRN stamp.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Unable to save NRS clearance.',
+      });
+    } finally {
+      setSavingNrs(false);
+    }
+  };
+
   const handleOpenOfficialDoc = async (kind: 'invoice' | 'receipt', id: string) => {
     setFeedback(null);
     setBusyDocId(`${kind}-${id}`);
@@ -943,27 +1086,186 @@ export const AdminOrderDetailPage: React.FC = () => {
                     <StatusBadge
                       tone={INVOICE_STATUS_META[inv.status].tone}
                       label={INVOICE_STATUS_META[inv.status].label}
-                    />
+                    />{' '}
+                    {inv.nrs_irn && (
+                      <StatusBadge tone="success" label={`NRS IRN: ${inv.nrs_irn}`} />
+                    )}
                     <div className="text-[11px] text-ink-muted mt-0.5">
                       {inv.bank_name} | {inv.account_number} | {formatDateTime(inv.created_at)}
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={busyDocId === `invoice-${inv.id}`}
-                    onClick={() => void handleOpenOfficialDoc('invoice', inv.id)}
-                    className="min-h-[32px] text-xs px-2.5 py-1"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>PDF</span>
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busyDocId === `invoice-${inv.id}`}
+                      onClick={() => void handleOpenOfficialDoc('invoice', inv.id)}
+                      className="min-h-[32px] text-xs px-2.5 py-1"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>PDF</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => handleDownloadNrsJson(inv)}
+                      className="min-h-[32px] text-xs px-2.5 py-1"
+                    >
+                      <span>NRS JSON</span>
+                    </Button>
+                    {canIssueInvoice && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setNrsInvoiceId((prev) => (prev === inv.id ? null : inv.id));
+                          setNrsIrnInput(inv.nrs_irn ?? '');
+                          setNrsCsidInput(inv.nrs_csid ?? '');
+                        }}
+                        className="min-h-[32px] text-xs px-2.5 py-1"
+                      >
+                        <span>{inv.nrs_irn ? 'Edit IRN' : 'Record NRS IRN'}</span>
+                      </Button>
+                    )}
+                  </div>
+                  {nrsInvoiceId === inv.id && canIssueInvoice && (
+                    <div className="w-full mt-2 pt-2 border-t border-line flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={nrsIrnInput}
+                        onChange={(e) => setNrsIrnInput(e.target.value)}
+                        placeholder="NRS Invoice Reference Number (IRN)"
+                        className="flex-1 min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg border border-line-strong bg-bg text-ink"
+                      />
+                      <input
+                        type="text"
+                        value={nrsCsidInput}
+                        onChange={(e) => setNrsCsidInput(e.target.value)}
+                        placeholder="CSID (optional)"
+                        className="flex-1 min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg border border-line-strong bg-bg text-ink"
+                      />
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={savingNrs}
+                        onClick={() => void handleSaveNrsClearance(inv.id)}
+                        className="min-h-[34px] text-xs px-3 py-1"
+                      >
+                        {savingNrs ? 'Saving...' : 'Save IRN'}
+                      </Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
+
+      {/* Shipment & Origin Warehouse Logistics Tracking Editor */}
+      {canManageFulfilment && (
+        <form
+          onSubmit={handleSaveLogistics}
+          className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4"
+          noValidate
+        >
+          <div>
+            <h2 className="text-base font-bold text-ink">
+              Origin warehouse & shipment tracking details
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Displayed live on the customer order tracker so customers know if cargo is at the overseas warehouse, in transit, or in Nigerian customs.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="space-y-1">
+              <label htmlFor="log-country" className="text-[11px] font-semibold text-ink-muted block">
+                Origin country
+              </label>
+              <select
+                id="log-country"
+                value={originCountry}
+                onChange={(e) => setOriginCountry(e.target.value)}
+                disabled={savingLogistics}
+                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl border border-line-strong bg-bg text-ink"
+              >
+                <option value="">Select country</option>
+                {SOURCING_COUNTRIES.map((country) => (
+                  <option key={country} value={country}>
+                    {country}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="log-hub" className="text-[11px] font-semibold text-ink-muted block">
+                Origin warehouse hub
+              </label>
+              <input
+                id="log-hub"
+                type="text"
+                value={warehouseLocation}
+                onChange={(e) => setWarehouseLocation(e.target.value)}
+                disabled={savingLogistics}
+                placeholder="e.g. Guangzhou Hub"
+                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl border border-line-strong bg-bg text-ink"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="log-carrier" className="text-[11px] font-semibold text-ink-muted block">
+                Carrier / Freight line
+              </label>
+              <input
+                id="log-carrier"
+                type="text"
+                list="carrier-suggestions"
+                value={carrierName}
+                onChange={(e) => setCarrierName(e.target.value)}
+                disabled={savingLogistics}
+                placeholder="e.g. DHL Express, FedEx, Ethiopian Cargo"
+                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl border border-line-strong bg-bg text-ink"
+              />
+              <datalist id="carrier-suggestions">
+                {POPULAR_CARRIERS.map((carrier) => (
+                  <option key={carrier} value={carrier} />
+                ))}
+              </datalist>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="log-tracking" className="text-[11px] font-semibold text-ink-muted block">
+                AWB / B/L / Tracking #
+              </label>
+              <input
+                id="log-tracking"
+                type="text"
+                value={trackingNumber}
+                onChange={(e) => setTrackingNumber(e.target.value)}
+                disabled={savingLogistics}
+                placeholder="e.g. AWB-071-882910"
+                className="w-full min-h-[40px] px-3 py-2 text-xs font-mono rounded-xl border border-line-strong bg-bg text-ink"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="log-eta" className="text-[11px] font-semibold text-ink-muted block">
+                Estimated arrival (ETA)
+              </label>
+              <input
+                id="log-eta"
+                type="date"
+                value={estimatedArrivalDate}
+                onChange={(e) => setEstimatedArrivalDate(e.target.value)}
+                disabled={savingLogistics}
+                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl border border-line-strong bg-bg text-ink"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" variant="secondary" disabled={savingLogistics} className="min-h-[38px] text-xs px-4 py-1.5">
+              {savingLogistics ? 'Saving tracking...' : 'Save logistics tracking'}
+            </Button>
+          </div>
+        </form>
+      )}
 
       {/* Fulfilment Stage Controls + Sample Approval Rounds */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

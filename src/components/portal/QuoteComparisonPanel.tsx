@@ -305,15 +305,15 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
         </div>
       )}
 
-      {/* Shipping Option Comparison Selector */}
+      {/* Competitive Supplier & Shipping Option Comparison Selector */}
       {activeQuote.options.length > 1 && (
         <div className="space-y-2">
           <div className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Compare shipping options
+            Compare competitive supplier & shipping options ({activeQuote.options.length})
           </div>
           <div
             role="tablist"
-            aria-label="Quotation shipping options"
+            aria-label="Quotation supplier and shipping options"
             className="grid grid-cols-1 sm:grid-cols-2 gap-3"
           >
             {activeQuote.options.map((opt) => {
@@ -332,18 +332,29 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-ink">{opt.label}</div>
-                      <div className="text-xs text-ink-muted mt-0.5">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-bold text-ink">{opt.label}</span>
+                        {opt.is_recommended && (
+                          <StatusBadge tone="success" label="Recommended" />
+                        )}
+                      </div>
+                      <div className="text-xs text-ink-muted">
                         {SHIPPING_MODE_LABELS[opt.shipping_mode]}
+                        {opt.quality_tier ? ` | ${opt.quality_tier}` : ''}
                       </div>
                     </div>
                     <div className="font-mono text-sm font-bold text-ink text-right">
                       {formatMinorMoney(opt.total_minor, opt.currency)}
                     </div>
                   </div>
+                  {opt.comparison_rationale && (
+                    <p className="text-[11px] text-ink mt-2 line-clamp-2 leading-relaxed">
+                      {opt.comparison_rationale}
+                    </p>
+                  )}
                   {opt.delivery_window_note && (
-                    <div className="text-[11px] text-ink-muted mt-2">
+                    <div className="text-[11px] text-ink-muted mt-1.5">
                       {opt.delivery_window_note}
                     </div>
                   )}
@@ -358,13 +369,22 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
       {selectedOption && (
         <div className="rounded-xl border border-line overflow-hidden">
           <div className="p-4 sm:p-5 bg-surface-soft border-b border-line flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-base font-bold text-ink">{selectedOption.label}</div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base font-bold text-ink">{selectedOption.label}</span>
+                {selectedOption.is_recommended && (
+                  <StatusBadge tone="success" label="BesideShop Recommended" />
+                )}
+                {selectedOption.quality_tier && (
+                  <StatusBadge tone="info" label={selectedOption.quality_tier} />
+                )}
+              </div>
               <div className="text-xs text-ink-muted">
                 {SHIPPING_MODE_LABELS[selectedOption.shipping_mode]}
                 {selectedOption.delivery_window_note
                   ? ` | ${selectedOption.delivery_window_note}`
                   : ''}
+                {selectedOption.warranty_note ? ` | ${selectedOption.warranty_note}` : ''}
               </div>
             </div>
             <div className="text-right">
@@ -376,6 +396,13 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
               </div>
             </div>
           </div>
+
+          {selectedOption.comparison_rationale && (
+            <div className="px-4 sm:px-5 py-3.5 bg-tint/40 border-b border-line text-xs sm:text-sm text-ink leading-relaxed">
+              <strong className="text-accent">Why choose this option:</strong>{' '}
+              {selectedOption.comparison_rationale}
+            </div>
+          )}
 
           <div className="divide-y divide-line">
             {selectedOption.lines.map((line) => {

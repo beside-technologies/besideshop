@@ -22,6 +22,7 @@ const STAGE_LABELS: Record<string, string> = {
   purchasing: 'Purchasing with supplier',
   sample_approval: 'Sample approval needed',
   production: 'In production',
+  origin_warehouse: 'Received at origin warehouse',
   inspection: 'Pre-shipment inspection',
   shipping: 'In transit to Nigeria',
   customs: 'Nigerian customs clearing',

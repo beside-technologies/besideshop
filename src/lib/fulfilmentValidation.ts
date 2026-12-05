@@ -39,6 +39,12 @@ const OFF_THE_SHELF_STAGES: readonly TimelineStageMeta[] = [
     description: 'Sourcing officer places and confirms supplier order.',
   },
   {
+    stage: 'origin_warehouse',
+    shortLabel: 'Warehouse',
+    label: 'At origin warehouse',
+    description: 'Goods received at overseas consolidation warehouse before export.',
+  },
+  {
     stage: 'inspection',
     shortLabel: 'Inspection',
     label: 'Inspection',
@@ -143,6 +149,7 @@ export const FULFILMENT_RECORDABLE_STAGES: ReadonlyArray<{
     | 'purchasing'
     | 'sample_approval'
     | 'production'
+    | 'origin_warehouse'
     | 'inspection'
     | 'shipping'
     | 'customs'
@@ -167,6 +174,11 @@ export const FULFILMENT_RECORDABLE_STAGES: ReadonlyArray<{
     stage: 'production',
     label: 'In production',
     defaultTitle: 'Bulk factory production underway',
+  },
+  {
+    stage: 'origin_warehouse',
+    label: 'At origin warehouse',
+    defaultTitle: 'Goods received at overseas consolidation warehouse',
   },
   {
     stage: 'inspection',
@@ -229,6 +241,7 @@ export const milestoneFormSchema = z.object({
     'purchasing',
     'sample_approval',
     'production',
+    'origin_warehouse',
     'inspection',
     'shipping',
     'customs',

@@ -258,7 +258,7 @@ describe('Phase 6 RBAC, SQL migration security, Edge Functions, and UI wiring', 
       path.join(ROOT, 'src/pages/admin/AdminSuppliersModule.tsx'),
       'utf-8'
     );
-    expect(adminSuppliers).toContain("rpc('upsert_supplier'");
-    expect(adminSuppliers).toContain("hasAdminPermission(staffRole, 'suppliers:manage')");
+    expect(adminSuppliers).toContain("rpc('upsert_supplier_vault'");
+    expect(adminSuppliers).toContain("hasAdminPermission(staffRole, 'suppliers:vault')");
   });
 });

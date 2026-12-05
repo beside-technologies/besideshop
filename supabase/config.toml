@@ -65,3 +65,6 @@ verify_jwt = true
 
 [functions.notify-milestone-event]
 verify_jwt = true
+
+[functions.track-shipment]
+verify_jwt = false

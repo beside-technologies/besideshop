@@ -17,6 +17,7 @@ export type DownloadSourceTable =
   | 'attachments'
   | 'evidence'
   | 'kyb_submissions'
+  | 'kyb_documents'
   | 'payments'
   | 'invoices'
   | 'receipts';

@@ -34,10 +34,13 @@ function formatDateTime(iso: string): string {
 }
 
 import { AdminPaymentProofQueue } from './AdminPaymentsReviewModule.tsx';
+import { AdminNrsTaxProfileCard } from './AdminNrsTaxProfileCard.tsx';
 
 export { AdminQueuePage, AdminRequestDetailPage } from './AdminRequestsModule.tsx';
 export { AdminSuppliersPage } from './AdminSuppliersModule.tsx';
 export { AdminOrdersPage, AdminOrderDetailPage } from './AdminOrdersModule.tsx';
+export { AdminVerificationsPage } from './AdminVerificationsModule.tsx';
+export { AdminAnalyticsPage } from './AdminAnalyticsModule.tsx';
 
 export const AdminPaymentsPage: React.FC = () => {
   const { staffRole } = useAuth();
@@ -457,24 +460,14 @@ export const AdminPaymentsPage: React.FC = () => {
         )}
       </section>
 
+      {/* Nigeria Revenue Service (NRS) Company Tax Profile */}
+      <AdminNrsTaxProfileCard />
+
       {/* Live Customer Payment Proof Review Queue */}
       <AdminPaymentProofQueue />
     </div>
   );
 };
-
-export const AdminVerificationsPage: React.FC = () => (
-  <div className="space-y-6">
-    <div>
-      <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Business verification review</h1>
-      <p className="text-sm text-ink-muted mt-1">Review CAC and TIN submissions for organisations requesting tax invoices or credit. Restricted by RBAC to Owner, Admin, and Compliance roles.</p>
-    </div>
-    <EmptyState
-      title="No verification submissions"
-      description="KYB review workflows connect in Phase 10."
-    />
-  </div>
-);
 
 export const AdminPricingPage: React.FC = () => {
   const { staffRole } = useAuth();

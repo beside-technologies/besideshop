@@ -15,6 +15,7 @@ export type AdminPermission =
   | 'kyb:review'
   | 'suppliers:read'
   | 'suppliers:manage'
+  | 'suppliers:vault'
   | 'pricing:read'
   | 'pricing:manage'
   | 'staff:read'
@@ -34,7 +35,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   owner: {
     role: 'owner',
     label: 'Owner',
-    summary: 'Full operational and security control, including managing staff roles and settlement bank accounts.',
+    summary: 'Full operational and security control, including staff roles, settlement bank accounts, and the locked Supplier Contact Vault.',
     permissions: [
       'requests:read',
       'requests:manage',
@@ -50,6 +51,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'kyb:review',
       'suppliers:read',
       'suppliers:manage',
+      'suppliers:vault',
       'pricing:read',
       'pricing:manage',
       'staff:read',
@@ -151,6 +153,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
 export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
   '/admin': 'requests:read',
   '/admin/orders': 'orders:read',
+  '/admin/analytics': 'orders:read',
   '/admin/payments': 'payments:read',
   '/admin/verifications': 'kyb:read',
   '/admin/suppliers': 'suppliers:read',

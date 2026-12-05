@@ -93,6 +93,11 @@ export const Footer: React.FC<FooterProps> = ({
                 </Link>
               </li>
               <li>
+                <Link to="/track" className="hover:text-inverse-ink transition-colors">
+                  Track Shipment
+                </Link>
+              </li>
+              <li>
                 <Link to="/faq" className="hover:text-inverse-ink transition-colors">
                   Frequently Asked Questions
                 </Link>

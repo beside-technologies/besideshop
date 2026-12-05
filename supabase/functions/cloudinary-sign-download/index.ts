@@ -12,6 +12,7 @@ type DownloadSourceTable =
   | 'attachments'
   | 'evidence'
   | 'kyb_submissions'
+  | 'kyb_documents'
   | 'payments'
   | 'invoices'
   | 'receipts';
@@ -26,6 +27,7 @@ const ALLOWED_TABLES: readonly DownloadSourceTable[] = [
   'attachments',
   'evidence',
   'kyb_submissions',
+  'kyb_documents',
   'payments',
   'invoices',
   'receipts',

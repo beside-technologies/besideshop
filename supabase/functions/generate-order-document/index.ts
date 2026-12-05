@@ -174,6 +174,21 @@ async function buildOfficialPdf(opts: {
   organizationName?: string | null;
   currency: string;
   totalMinor: number;
+  subtotalMinor?: number;
+  vatRateBps?: number;
+  vatAmountMinor?: number;
+  vatCategoryCode?: string;
+  invoiceTypeCode?: string;
+  supplyDate?: string | null;
+  supplierLegalName?: string | null;
+  supplierTaxId?: string | null;
+  supplierCacNumber?: string | null;
+  supplierAddress?: string | null;
+  buyerTaxId?: string | null;
+  buyerAddress?: string | null;
+  nrsIrn?: string | null;
+  nrsCsid?: string | null;
+  nrsClearanceStatus?: string | null;
   lines: SnapshotLine[];
   bankName?: string | null;
   accountName?: string | null;
@@ -288,19 +303,39 @@ async function buildOfficialPdf(opts: {
       });
     }
 
-    page.drawText('Managed international sourcing for Nigeria | besideshop.org', {
-      x: margin,
-      y: logoTopY - 42,
-      size: 8.5,
-      font: fontRegular,
-      color: muted,
-    });
+    const supplierHeaderLine = [
+      opts.supplierLegalName || 'BesideShop',
+      opts.supplierTaxId ? `NRS Tax ID: ${opts.supplierTaxId}` : null,
+      opts.supplierCacNumber ? `CAC: ${opts.supplierCacNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    page.drawText(
+      safePdfText(
+        supplierHeaderLine || 'Managed international sourcing for Nigeria | besideshop.org',
+        95
+      ),
+      {
+        x: margin,
+        y: logoTopY - 42,
+        size: 8.2,
+        font: fontRegular,
+        color: muted,
+      }
+    );
 
     // Right side: Document type, number, status pill
+    const isTaxInvoice =
+      opts.kind === 'invoice' &&
+      (Boolean(opts.supplierTaxId) || (opts.vatRateBps ?? 0) > 0 || Boolean(opts.buyerTaxId));
     const titleLabel =
       opts.kind === 'invoice'
         ? isContinuation
-          ? 'OFFICIAL INVOICE (CONT.)'
+          ? isTaxInvoice
+            ? 'OFFICIAL TAX INVOICE (CONT.)'
+            : 'OFFICIAL INVOICE (CONT.)'
+          : isTaxInvoice
+          ? 'OFFICIAL TAX INVOICE'
           : 'OFFICIAL INVOICE'
         : isContinuation
         ? 'OFFICIAL RECEIPT (CONT.)'
@@ -372,7 +407,7 @@ async function buildOfficialPdf(opts: {
   const cardGap = 14;
   const leftCardW = contentWidth * 0.54;
   const rightCardW = contentWidth - leftCardW - cardGap;
-  const cardH = 88;
+  const cardH = 98;
   const cardBottomY = y - cardH;
 
   // Left Card: Billed To
@@ -387,40 +422,58 @@ async function buildOfficialPdf(opts: {
   });
   page.drawRectangle({ x: margin, y: cardBottomY, width: 3.5, height: cardH, color: indigo });
 
-  page.drawText('BILLED TO', {
+  page.drawText('BILLED TO (BUYER)', {
     x: margin + 14,
-    y: y - 16,
+    y: y - 15,
     size: 7.5,
     font: fontBold,
     color: indigo,
   });
   page.drawText(safePdfText(opts.organizationName || opts.customerName, 44), {
     x: margin + 14,
-    y: y - 32,
-    size: 11,
+    y: y - 30,
+    size: 10.8,
     font: fontBold,
     color: ink,
   });
-  page.drawText(safePdfText(opts.customerEmail, 48), {
-    x: margin + 14,
-    y: y - 47,
-    size: 8.5,
-    font: fontRegular,
-    color: muted,
-  });
-  const deliveryText = `Delivery: ${opts.deliveryCity}${
-    opts.deliveryAddress ? `, ${opts.deliveryAddress}` : ''
+  page.drawText(
+    safePdfText(
+      opts.buyerTaxId
+        ? `${opts.customerEmail} | Tax ID: ${opts.buyerTaxId}`
+        : opts.customerEmail,
+      54
+    ),
+    {
+      x: margin + 14,
+      y: y - 44,
+      size: 8.2,
+      font: fontRegular,
+      color: muted,
+    }
+  );
+  const deliveryText = `Address: ${
+    opts.buyerAddress ||
+    `${opts.deliveryCity}${opts.deliveryAddress ? `, ${opts.deliveryAddress}` : ''}`
   }`;
-  const deliveryLines = wrapText(deliveryText, fontRegular, 8.5, leftCardW - 24, 2);
+  const deliveryLines = wrapText(deliveryText, fontRegular, 8.2, leftCardW - 24, 2);
   deliveryLines.forEach((line, idx) => {
     page.drawText(line, {
       x: margin + 14,
-      y: y - 62 - idx * 11,
-      size: 8.5,
+      y: y - 58 - idx * 11,
+      size: 8.2,
       font: fontRegular,
       color: muted,
     });
   });
+  if (opts.supplierAddress) {
+    page.drawText(safePdfText(`Supplier Office: ${opts.supplierAddress}`, 52), {
+      x: margin + 14,
+      y: cardBottomY + 8,
+      size: 7.4,
+      font: fontRegular,
+      color: muted,
+    });
+  }
 
   // Right Card: Order & Document Details
   const rightCardX = margin + leftCardW + cardGap;
@@ -443,26 +496,30 @@ async function buildOfficialPdf(opts: {
     },
     { k: 'Issued', v: formatDateAscii(opts.issuedAt) },
     opts.kind === 'invoice'
-      ? { k: 'Payment Due', v: opts.dueAt ? formatDateAscii(opts.dueAt) : 'Upon receipt' }
+      ? {
+          k: 'Supply / Due',
+          v: `${opts.supplyDate || opts.issuedAt.slice(0, 10)} | Type ${opts.invoiceTypeCode || '380'}`,
+          mono: true,
+        }
       : { k: 'Transfer Ref', v: opts.transferReference || 'Verified bank transfer', mono: true },
   ];
 
   metaRows.forEach((row, idx) => {
-    const rowY = y - 18 - idx * 18;
+    const rowY = y - 18 - idx * 19;
     page.drawText(row.k, {
       x: rightCardX + 12,
       y: rowY,
-      size: 8,
+      size: 7.8,
       font: fontBold,
       color: muted,
     });
     drawRightAlignedText(
       page,
-      safePdfText(row.v, 28),
+      safePdfText(row.v, 30),
       rightCardEdge,
       rowY,
       row.mono ? fontMonoBold : fontRegular,
-      8.5,
+      8.2,
       ink
     );
   });
@@ -591,18 +648,82 @@ async function buildOfficialPdf(opts: {
     y = rowBottom;
   }
 
-  // Ensure enough room for totals + bank/verification card above footer
-  if (y < 230) {
+  // Ensure enough room for tax summary + total + bank/verification card above footer
+  if (y < 275) {
     page = pdfDoc.addPage([pageWidth, pageHeight]);
     drawChrome(page, true);
     y = pageHeight - 110;
   }
 
-  y -= 16;
+  y -= 14;
 
   // Executive Total Summary Box (right-aligned navy card with cyan left accent)
-  const totalBoxW = 248;
+  const totalBoxW = 258;
   const totalBoxX = rightEdge - totalBoxW;
+
+  if (opts.kind === 'invoice') {
+    const netSubtotal = opts.subtotalMinor ?? opts.totalMinor;
+    const vatBps = opts.vatRateBps ?? 0;
+    const vatAmt = opts.vatAmountMinor ?? 0;
+    const vatPctLabel =
+      vatBps > 0 ? `${(vatBps / 100).toFixed(vatBps % 100 === 0 ? 0 : 2)}%` : '0% (Exempt)';
+
+    page.drawText('Net Taxable Subtotal:', {
+      x: totalBoxX + 12,
+      y: y - 4,
+      size: 8.4,
+      font: fontRegular,
+      color: muted,
+    });
+    drawRightAlignedText(
+      page,
+      formatMoneyAscii(netSubtotal, opts.currency),
+      rightEdge - 12,
+      y - 4,
+      fontMonoBold,
+      8.6,
+      ink
+    );
+    y -= 15;
+
+    page.drawText(`Nigeria VAT (${vatPctLabel} | Cat ${opts.vatCategoryCode || 'E'}):`, {
+      x: totalBoxX + 12,
+      y: y - 4,
+      size: 8.4,
+      font: fontRegular,
+      color: muted,
+    });
+    drawRightAlignedText(
+      page,
+      formatMoneyAscii(vatAmt, opts.currency),
+      rightEdge - 12,
+      y - 4,
+      fontMonoBold,
+      8.6,
+      ink
+    );
+    y -= 16;
+
+    if (opts.nrsIrn) {
+      page.drawText(`NRS IRN: ${safePdfText(opts.nrsIrn, 38)}`, {
+        x: margin,
+        y: y + 12,
+        size: 8,
+        font: fontMonoBold,
+        color: emeraldText,
+      });
+      if (opts.nrsCsid) {
+        page.drawText(`NRS CSID: ${safePdfText(opts.nrsCsid, 42)}`, {
+          x: margin,
+          y: y - 1,
+          size: 7.4,
+          font: fontMono,
+          color: muted,
+        });
+      }
+    }
+  }
+
   const showOrderTotalAbove =
     opts.kind === 'receipt' && opts.orderTotalMinor > 0 && opts.orderTotalMinor !== opts.totalMinor;
 
@@ -915,23 +1036,30 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      const [{ data: profileRow }, { data: orgRow }, { data: paymentRow }] = await Promise.all([
-        adminClient.from('profiles').select('full_name, email').eq('id', orderRow.user_id).maybeSingle(),
-        orderRow.organization_id
-          ? adminClient
-              .from('organizations')
-              .select('legal_name')
-              .eq('id', orderRow.organization_id)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-        body.kind === 'receipt'
-          ? adminClient
-              .from('payments')
-              .select('transfer_reference, reviewed_at, review_notes')
-              .eq('id', docRow.payment_id)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-      ]);
+      const [{ data: profileRow }, { data: orgRow }, { data: paymentRow }, { data: taxProfile }] =
+        await Promise.all([
+          adminClient.from('profiles').select('full_name, email').eq('id', orderRow.user_id).maybeSingle(),
+          orderRow.organization_id
+            ? adminClient
+                .from('organizations')
+                .select('legal_name, tin, billing_address')
+                .eq('id', orderRow.organization_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          body.kind === 'receipt'
+            ? adminClient
+                .from('payments')
+                .select('transfer_reference, reviewed_at, review_notes')
+                .eq('id', docRow.payment_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          adminClient
+            .from('company_tax_profiles')
+            .select('*')
+            .eq('is_active', true)
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
       const docNumber =
         body.kind === 'invoice' ? String(docRow.invoice_number) : String(docRow.receipt_number);
@@ -949,9 +1077,36 @@ Deno.serve(async (req: Request) => {
         shippingMode: orderRow.shipping_mode,
         customerName: profileRow?.full_name?.trim() || profileRow?.email || 'BesideShop Customer',
         customerEmail: profileRow?.email || '',
-        organizationName: orgRow?.legal_name ?? null,
+        organizationName:
+          (body.kind === 'invoice' ? docRow.buyer_legal_name : null) || orgRow?.legal_name || null,
         currency: docRow.currency,
         totalMinor: body.kind === 'invoice' ? docRow.total_minor : docRow.amount_minor,
+        subtotalMinor: body.kind === 'invoice' ? docRow.subtotal_minor ?? docRow.total_minor : undefined,
+        vatRateBps: body.kind === 'invoice' ? docRow.vat_rate_bps ?? 0 : undefined,
+        vatAmountMinor: body.kind === 'invoice' ? docRow.vat_amount_minor ?? 0 : undefined,
+        vatCategoryCode: body.kind === 'invoice' ? docRow.vat_category_code ?? 'E' : undefined,
+        invoiceTypeCode: body.kind === 'invoice' ? docRow.invoice_type_code ?? '380' : undefined,
+        supplyDate: body.kind === 'invoice' ? docRow.supply_date ?? null : null,
+        supplierLegalName:
+          (body.kind === 'invoice' ? docRow.supplier_legal_name : null) ||
+          taxProfile?.legal_name ||
+          'BesideShop (BesideBanq Group)',
+        supplierTaxId:
+          (body.kind === 'invoice' ? docRow.supplier_tax_id : null) || taxProfile?.nrs_tax_id || null,
+        supplierCacNumber:
+          (body.kind === 'invoice' ? docRow.supplier_cac_number : null) ||
+          taxProfile?.cac_rc_number ||
+          null,
+        supplierAddress:
+          (body.kind === 'invoice' ? docRow.supplier_address : null) ||
+          taxProfile?.registered_address ||
+          null,
+        buyerTaxId: (body.kind === 'invoice' ? docRow.buyer_tax_id : null) || orgRow?.tin || null,
+        buyerAddress:
+          (body.kind === 'invoice' ? docRow.buyer_address : null) || orgRow?.billing_address || null,
+        nrsIrn: body.kind === 'invoice' ? docRow.nrs_irn ?? null : null,
+        nrsCsid: body.kind === 'invoice' ? docRow.nrs_csid ?? null : null,
+        nrsClearanceStatus: body.kind === 'invoice' ? docRow.nrs_clearance_status ?? 'ready' : null,
         lines: Array.isArray(orderRow.snapshot_lines) ? (orderRow.snapshot_lines as SnapshotLine[]) : [],
         bankName: body.kind === 'invoice' ? docRow.bank_name : null,
         accountName: body.kind === 'invoice' ? docRow.account_name : null,
