@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/Button.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
+import { QuoteComparisonPanel } from './QuoteComparisonPanel.tsx';
 import {
   REQUEST_STATUS_META,
   formatFileSize,
@@ -23,6 +24,7 @@ import {
   validateClientFile,
 } from '../../lib/storage.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
+import type { FullQuote } from '../../lib/quoteValidation.ts';
 import type {
   AttachmentRow,
   RequestItemRow,
@@ -33,6 +35,8 @@ export interface RequestDetailData {
   request: RequestRow;
   items: RequestItemRow[];
   attachments: AttachmentRow[];
+  quotes: FullQuote[];
+  existingOrderReference: string | null;
 }
 
 interface RequestDetailPageProps {
@@ -40,7 +44,9 @@ interface RequestDetailPageProps {
   currentUserId?: string;
   organizationId?: string | null;
   onBack: () => void;
+  onOrderCreated: (orderReference: string) => void;
   onAttachmentUploaded?: () => Promise<void> | void;
+  onQuoteUpdated?: () => Promise<void> | void;
 }
 
 function formatDateTime(iso: string): string {
@@ -59,7 +65,9 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
   currentUserId,
   organizationId = null,
   onBack,
+  onOrderCreated,
   onAttachmentUploaded,
+  onQuoteUpdated,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -86,7 +94,7 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
     );
   }
 
-  const { request, items, attachments } = detail;
+  const { request, items, attachments, quotes, existingOrderReference } = detail;
   const statusMeta = REQUEST_STATUS_META[request.status];
   const primaryItem = items[0];
   const specEntries = Object.entries(primaryItem?.specifications ?? {}).filter(
@@ -202,6 +210,17 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
         </div>
       </div>
 
+      {/* Live Written Quotation Comparison & Atomic Acceptance */}
+      <QuoteComparisonPanel
+        requestReference={request.reference}
+        quotes={quotes}
+        existingOrderReference={existingOrderReference}
+        onOrderCreated={onOrderCreated}
+        onQuoteUpdated={async () => {
+          await onQuoteUpdated?.();
+        }}
+      />
+
       {/* Item & Delivery Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
@@ -287,14 +306,6 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
             Our sourcing team prepares quotes with partner freight rates and Nigerian tariff-code clearing estimates. No payment is requested until you review and accept a written quotation.
           </div>
         </div>
-      </div>
-
-      {/* Quotation status */}
-      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-3">
-        <h2 className="text-base font-bold text-ink">Written quotation</h2>
-        <p className="text-sm text-ink-muted leading-relaxed">
-          No written quotation has been issued by BesideShop for {request.reference} yet. When your quote is ready in Phase 7, fixed and estimated line items will appear here for comparison. Official bank payment details are issued only on an order invoice after quote acceptance.
-        </p>
       </div>
 
       {/* Private Documents & Messages */}

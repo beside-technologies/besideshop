@@ -10,8 +10,10 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Landmark,
   Loader2,
   Lock,
+  Package,
   Plus,
   User,
 } from 'lucide-react';
@@ -29,12 +31,25 @@ import {
   formatAuthError,
   setPasswordSchema,
 } from '../../lib/authValidation.ts';
-import { REQUEST_STATUS_META } from '../../lib/requestValidation.ts';
+import { formatMinorMoney, REQUEST_STATUS_META } from '../../lib/requestValidation.ts';
+import {
+  FullQuote,
+  ORDER_STATUS_META,
+  PRICING_KIND_LABELS,
+  QUOTE_LINE_TYPE_LABELS,
+  SHIPPING_MODE_LABELS,
+} from '../../lib/quoteValidation.ts';
 import type {
   AccountType,
   AttachmentRow,
+  InvoiceRow,
   KybStatus,
   NotificationRow,
+  OrderMilestoneRow,
+  OrderRow,
+  QuoteLineRow,
+  QuoteOptionRow,
+  QuoteRow,
   RequestItemRow,
   RequestRow,
 } from '../../lib/database.types.ts';
@@ -120,7 +135,8 @@ export const DashboardPage: React.FC = () => {
         supabase
           .from('quotes')
           .select('id', { count: 'exact', head: true })
-          .eq('status', 'sent'),
+          .eq('status', 'sent')
+          .gt('valid_until', new Date().toISOString()),
         supabase
           .from('orders')
           .select('id', { count: 'exact', head: true })
@@ -356,27 +372,91 @@ export const RequestDetailRoutePage: React.FC = () => {
       if (reqErr) throw new Error(reqErr.message);
       if (!reqRow) return null;
 
-      const [{ data: items, error: itemsErr }, { data: attachments, error: attErr }] =
-        await Promise.all([
-          supabase
-            .from('request_items')
-            .select('*')
-            .eq('request_id', reqRow.id)
-            .order('created_at', { ascending: true }),
-          supabase
-            .from('attachments')
-            .select('*')
-            .eq('request_id', reqRow.id)
-            .order('created_at', { ascending: false }),
-        ]);
+      const [
+        { data: items, error: itemsErr },
+        { data: attachments, error: attErr },
+        { data: quoteRows, error: quoteErr },
+        { data: orderRow },
+      ] = await Promise.all([
+        supabase
+          .from('request_items')
+          .select('*')
+          .eq('request_id', reqRow.id)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('attachments')
+          .select('*')
+          .eq('request_id', reqRow.id)
+          .order('created_at', { ascending: false }),
+        // Customers only ever see non-draft quotes (enforced by Postgres RLS + explicit filter)
+        supabase
+          .from('quotes')
+          .select('*')
+          .eq('request_id', reqRow.id)
+          .neq('status', 'draft')
+          .order('version_number', { ascending: false }),
+        supabase
+          .from('orders')
+          .select('reference')
+          .eq('request_id', reqRow.id)
+          .maybeSingle(),
+      ]);
 
       if (itemsErr) throw new Error(itemsErr.message);
       if (attErr) throw new Error(attErr.message);
+      if (quoteErr) throw new Error(quoteErr.message);
+
+      const quotes = (quoteRows as QuoteRow[]) ?? [];
+      let fullQuotes: FullQuote[] = [];
+
+      if (quotes.length > 0) {
+        const quoteIds = quotes.map((q) => q.id);
+        const { data: optRows, error: optErr } = await supabase
+          .from('quote_options')
+          .select('*')
+          .in('quote_id', quoteIds)
+          .order('created_at', { ascending: true });
+
+        if (optErr) throw new Error(optErr.message);
+        const options = (optRows as QuoteOptionRow[]) ?? [];
+        const optIds = options.map((o) => o.id);
+
+        let lines: QuoteLineRow[] = [];
+        if (optIds.length > 0) {
+          const { data: lineRows, error: lineErr } = await supabase
+            .from('quote_lines')
+            .select('*')
+            .in('quote_option_id', optIds)
+            .order('sort_order', { ascending: true });
+          if (lineErr) throw new Error(lineErr.message);
+          lines = (lineRows as QuoteLineRow[]) ?? [];
+        }
+
+        const linesByOption = new Map<string, QuoteLineRow[]>();
+        for (const l of lines) {
+          const list = linesByOption.get(l.quote_option_id) ?? [];
+          list.push(l);
+          linesByOption.set(l.quote_option_id, list);
+        }
+
+        fullQuotes = quotes.map((q) => ({
+          ...q,
+          options: options
+            .filter((o) => o.quote_id === q.id)
+            .map((o) => ({
+              ...o,
+              lines: linesByOption.get(o.id) ?? [],
+            })),
+        }));
+      }
 
       return {
         request: reqRow as RequestRow,
         items: (items as RequestItemRow[]) ?? [],
         attachments: (attachments as AttachmentRow[]) ?? [],
+        quotes: fullQuotes,
+        existingOrderReference:
+          (orderRow as { reference?: string } | null)?.reference ?? null,
       };
     },
   });
@@ -397,55 +477,329 @@ export const RequestDetailRoutePage: React.FC = () => {
     );
   }
 
+  const refreshDetail = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['customer-request-detail', user?.id, reference],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['customer-requests', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-dashboard-summary', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-orders', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] }),
+    ]);
+  };
+
   return (
     <RequestDetailPage
       detail={detailQuery.data ?? null}
       currentUserId={user?.id}
       organizationId={profile?.account_type === 'business' ? organization?.id ?? null : null}
       onBack={() => navigate('/app/requests')}
-      onAttachmentUploaded={async () => {
-        await queryClient.invalidateQueries({
-          queryKey: ['customer-request-detail', user?.id, reference],
-        });
-      }}
+      onOrderCreated={(orderRef) =>
+        navigate(`/app/orders/${encodeURIComponent(orderRef)}`)
+      }
+      onAttachmentUploaded={refreshDetail}
+      onQuoteUpdated={refreshDetail}
     />
   );
 };
 
 export const OrdersPage: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const ordersQuery = useQuery<OrderRow[]>({
+    queryKey: ['customer-orders', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return (data as OrderRow[]) ?? [];
+    },
+  });
+
+  const orders = ordersQuery.data ?? [];
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Orders</h1>
         <p className="text-sm text-ink-muted mt-1">
-          Accepted quotes become orders here once official invoices and payment verification begin.
+          Accepted quotes become orders here. Status never shows paid until cleared bank transfer confirmation.
         </p>
       </div>
-      <EmptyState
-        title="No orders yet"
-        description="Orders appear only after you accept an itemised quote. Payment status updates only after cleared bank transfer confirmation."
-        actionNode={
-          <LinkButton to="/app/requests" variant="secondary">
-            View requests
-          </LinkButton>
-        }
-      />
+
+      {ordersQuery.isLoading ? (
+        <LoadingState label="Loading your orders..." />
+      ) : ordersQuery.isError ? (
+        <ErrorState
+          title="Unable to load orders"
+          description={
+            ordersQuery.error instanceof Error ? ordersQuery.error.message : 'Please try again.'
+          }
+          onRetry={() => void ordersQuery.refetch()}
+        />
+      ) : orders.length === 0 ? (
+        <EmptyState
+          title="No orders yet"
+          description="Orders appear only after you accept an itemised quote. Payment status updates only after cleared bank transfer confirmation."
+          actionNode={
+            <LinkButton to="/app/requests" variant="secondary">
+              View requests
+            </LinkButton>
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          {orders.map((ord) => {
+            const meta = ORDER_STATUS_META[ord.status];
+            return (
+              <button
+                key={ord.id}
+                type="button"
+                onClick={() => navigate(`/app/orders/${encodeURIComponent(ord.reference)}`)}
+                className="w-full text-left bg-surface rounded-xl border border-line p-5 hover:border-line-strong transition-colors flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Package className="w-4 h-4 text-accent" />
+                    <span className="font-mono text-sm font-bold text-ink">{ord.reference}</span>
+                    <StatusBadge tone={meta.tone} label={meta.label} />
+                  </div>
+                  <div className="text-xs text-ink-muted">
+                    {SHIPPING_MODE_LABELS[ord.shipping_mode]} | Delivery to {ord.delivery_city} | Created {formatDateTime(ord.created_at)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="font-mono text-base font-bold text-ink">
+                    {formatMinorMoney(ord.snapshot_total_minor, ord.currency)}
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-accent" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
 
 export const OrderDetailPage: React.FC = () => {
   const { reference } = useParams();
+  const { user } = useAuth();
+
+  const orderQuery = useQuery({
+    queryKey: ['customer-order-detail', user?.id, reference],
+    enabled: Boolean(user?.id && reference),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+
+      const { data: orderRow, error: ordErr } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('reference', reference ?? '')
+        .maybeSingle();
+
+      if (ordErr) throw new Error(ordErr.message);
+      if (!orderRow) return null;
+
+      const [{ data: milestones }, { data: invoices }] = await Promise.all([
+        supabase
+          .from('order_milestones')
+          .select('*')
+          .eq('order_id', orderRow.id)
+          .order('occurred_at', { ascending: true }),
+        supabase
+          .from('invoices')
+          .select('*')
+          .eq('order_id', orderRow.id)
+          .neq('status', 'void')
+          .order('created_at', { ascending: false })
+          .limit(1),
+      ]);
+
+      return {
+        order: orderRow as OrderRow,
+        milestones: (milestones as OrderMilestoneRow[]) ?? [],
+        invoice: ((invoices as InvoiceRow[]) ?? [])[0] ?? null,
+      };
+    },
+  });
+
+  if (orderQuery.isLoading) {
+    return <LoadingState label={`Loading order ${reference || ''}...`} />;
+  }
+
+  if (orderQuery.isError) {
+    return (
+      <ErrorState
+        title="Unable to load order"
+        description={
+          orderQuery.error instanceof Error ? orderQuery.error.message : 'Please try again.'
+        }
+        onRetry={() => void orderQuery.refetch()}
+      />
+    );
+  }
+
+  if (!orderQuery.data) {
+    return (
+      <EmptyState
+        title="Order not found"
+        description={`No order record found for reference ${reference || 'unknown'}.`}
+        actionNode={
+          <LinkButton to="/app/orders" variant="primary">
+            Back to orders
+          </LinkButton>
+        }
+      />
+    );
+  }
+
+  const { order, milestones, invoice } = orderQuery.data;
+  const meta = ORDER_STATUS_META[order.status];
+
   return (
-    <EmptyState
-      title="Order not found"
-      description={`No order record found for reference ${reference || 'unknown'}. Live order timelines and evidence photos connect in Phases 8 and 9.`}
-      actionNode={
-        <LinkButton to="/app/orders" variant="primary">
-          Back to orders
-        </LinkButton>
-      }
-    />
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <div>
+        <Link
+          to="/app/orders"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink mb-3"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to orders</span>
+        </Link>
+
+        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <span className="font-mono text-xs font-bold text-ink-muted">{order.reference}</span>
+            <h1 className="text-2xl font-bold text-ink tracking-tight">
+              {formatMinorMoney(order.snapshot_total_minor, order.currency)}
+            </h1>
+            <p className="text-xs sm:text-sm text-ink-muted">
+              {SHIPPING_MODE_LABELS[order.shipping_mode]} | Delivery to {order.delivery_city}
+              {order.delivery_address ? ` (${order.delivery_address})` : ''}
+            </p>
+          </div>
+          <StatusBadge tone={meta.tone} label={meta.label} />
+        </div>
+      </div>
+
+      {/* Official Server Invoice Snapshot (only shown when issued from live payment_accounts) */}
+      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <Landmark className="w-4 h-4 text-accent" />
+          <h2 className="text-base font-bold text-ink">Official invoice & payment status</h2>
+        </div>
+
+        {invoice && invoice.bank_name && invoice.account_number ? (
+          <div className="space-y-3">
+            <div className="p-4 rounded-xl bg-surface-soft border border-line grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+              <div>
+                <div className="text-ink-muted">Invoice number</div>
+                <div className="font-mono font-bold text-ink">{invoice.invoice_number}</div>
+              </div>
+              <div>
+                <div className="text-ink-muted">Amount due</div>
+                <div className="font-mono font-bold text-accent">
+                  {formatMinorMoney(invoice.total_minor, invoice.currency)}
+                </div>
+              </div>
+              <div>
+                <div className="text-ink-muted">Bank name</div>
+                <div className="font-bold text-ink">{invoice.bank_name}</div>
+              </div>
+              <div>
+                <div className="text-ink-muted">Account name</div>
+                <div className="font-bold text-ink">{invoice.account_name}</div>
+              </div>
+              <div>
+                <div className="text-ink-muted">Account number</div>
+                <div className="font-mono font-bold text-ink">{invoice.account_number}</div>
+              </div>
+              <div>
+                <div className="text-ink-muted">Transfer reference</div>
+                <div className="font-mono font-bold text-ink">{invoice.payment_reference}</div>
+              </div>
+            </div>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Bank transfer proof upload and staff payment confirmation connect in Phase 8. Orders remain in <strong>Awaiting payment</strong> until cleared funds are verified against the bank statement.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted leading-relaxed">
+            Your order is recorded as <strong>Awaiting payment</strong>. BesideShop finance will issue official invoice bank transfer details once the active settlement account for {order.currency} is assigned.
+          </p>
+        )}
+      </div>
+
+      {/* Frozen Accepted Quote Snapshot */}
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
+        <div className="p-5 border-b border-line flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-ink">Accepted quotation snapshot</h2>
+          <span className="font-mono text-sm font-bold text-ink">
+            {formatMinorMoney(order.snapshot_total_minor, order.currency)}
+          </span>
+        </div>
+        <div className="divide-y divide-line">
+          {(order.snapshot_lines ?? []).map((line, idx) => {
+            const kindMeta = PRICING_KIND_LABELS[line.pricing_kind];
+            return (
+              <div
+                key={`${line.label}-${idx}`}
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-ink">{line.label}</span>
+                    <StatusBadge tone={kindMeta.tone} label={kindMeta.label} />
+                  </div>
+                  <div className="text-xs text-ink-muted">
+                    {QUOTE_LINE_TYPE_LABELS[line.line_type]}
+                    {line.notes ? ` | ${line.notes}` : ''}
+                  </div>
+                </div>
+                <div className="font-mono text-sm font-bold text-ink">
+                  {formatMinorMoney(line.amount_minor, line.currency)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Recorded Milestones */}
+      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
+        <h2 className="text-base font-bold text-ink">Order timeline</h2>
+        {milestones.length === 0 ? (
+          <p className="text-sm text-ink-muted">No milestones recorded yet.</p>
+        ) : (
+          <ol className="space-y-3">
+            {milestones.map((m) => (
+              <li
+                key={m.id}
+                className="p-3.5 rounded-xl bg-surface-soft border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-sm font-bold text-ink">{m.title}</div>
+                  {m.summary && <p className="text-xs text-ink-muted mt-0.5">{m.summary}</p>}
+                </div>
+                <span className="text-xs text-ink-muted flex-shrink-0">
+                  {formatDateTime(m.occurred_at)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -461,8 +815,13 @@ export const PaymentsPage: React.FC = () => {
         </p>
       </div>
       <EmptyState
-        title="No invoices or payments yet"
-        description="Once you accept a quote, your invoice, bank transfer proof upload, and confirmed receipt will appear here."
+        title="Bank transfer proof & receipt tracking connects in Phase 8"
+        description="Accepted orders already show their official server invoice inside /app/orders. Manual proof uploads and verified receipts connect next in Phase 8."
+        actionNode={
+          <LinkButton to="/app/orders" variant="secondary">
+            View orders
+          </LinkButton>
+        }
       />
     </div>
   );

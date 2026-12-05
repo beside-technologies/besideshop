@@ -212,6 +212,30 @@ export interface SupplierRow {
   updated_at: string;
 }
 
+export interface SupplierQuoteCostRow {
+  id: string;
+  request_id: string;
+  quote_option_id: string | null;
+  supplier_id: string | null;
+  supplier_cost_minor: number;
+  currency: string;
+  internal_notes: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MessageRow {
+  id: string;
+  request_id: string | null;
+  order_id: string | null;
+  sender_user_id: string;
+  sender_is_staff: boolean;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface NotificationRow {
   id: string;
   user_id: string;
@@ -289,6 +313,36 @@ export interface OrderRow {
   is_custom_production: boolean;
   status: OrderStatus;
   assigned_staff_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderMilestoneRow {
+  id: string;
+  order_id: string;
+  stage: OrderStatus;
+  title: string;
+  summary: string;
+  occurred_at: string;
+  is_customer_visible: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvoiceRow {
+  id: string;
+  invoice_number: string;
+  order_id: string;
+  currency: string;
+  total_minor: number;
+  bank_name: string | null;
+  account_name: string | null;
+  account_number: string | null;
+  payment_reference: string;
+  due_at: string | null;
+  status: 'issued' | 'paid' | 'void';
+  cloudinary_public_id: string | null;
   created_at: string;
   updated_at: string;
 }

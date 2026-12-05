@@ -456,7 +456,7 @@ export const AdminSuppliersPage: React.FC = () => {
           title={suppliers.length === 0 ? 'No suppliers saved yet' : 'No suppliers match your search'}
           description={
             suppliers.length === 0
-              ? 'Add verified international suppliers here so your sourcing team can link supplier costs privately in Phase 7 quotes.'
+              ? 'Add verified international suppliers here so your sourcing team can link supplier costs privately inside the Quote Builder.'
               : 'Clear your search term or select All countries.'
           }
           actionLabel={suppliers.length === 0 && canManage ? 'Add first supplier' : undefined}

@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import { hasAdminPermission } from '../../lib/rbac.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import { getSignedDownloadUrl } from '../../lib/storage.ts';
+import { AdminQuoteBuilder } from './AdminQuoteBuilder.tsx';
 import {
   INQUIRY_STATUS_META,
   REQUEST_STATUS_META,
@@ -1083,7 +1084,7 @@ export const AdminRequestDetailPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <p className="text-xs text-ink-muted">
-                  Moving status to Sourcing automatically notifies the customer. Written quote drafting connects in Phase 7.
+                  Moving status to Sourcing automatically notifies the customer. Use the Quote Builder below to send written quotes.
                 </p>
                 <Button type="submit" variant="primary" disabled={saving}>
                   {saving ? (
@@ -1249,6 +1250,15 @@ export const AdminRequestDetailPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Live Quote Builder & Version History */}
+      <AdminQuoteBuilder
+        request={request}
+        defaultCurrency={primaryItem?.currency === 'USD' ? 'USD' : 'NGN'}
+        onQuoteMutated={async () => {
+          await detailQuery.refetch();
+        }}
+      />
     </div>
   );
 };

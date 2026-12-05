@@ -53,3 +53,6 @@ verify_jwt = false
 
 [functions.notify-request-received]
 verify_jwt = true
+
+[functions.notify-quote-sent]
+verify_jwt = true
