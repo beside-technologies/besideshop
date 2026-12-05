@@ -21,112 +21,178 @@ interface CatalogCategory {
 
 const CATEGORIES: CatalogCategory[] = [
   {
-    id: 'packaging',
-    name: 'Packaging',
-    tagline: 'Containers, pouches, and custom cartons for beauty and food brands.',
+    id: 'heavy-machines',
+    name: 'Heavy-Duty Machines',
+    tagline: 'Production and factory machinery sourced to your output capacity and power specifications.',
     items: [
       {
-        artId: 'cosmetic-jar',
-        name: 'Cosmetic jars',
-        specs: 'Glass, PET, or aluminium jars and bottles with pumps, caps, or droppers.',
+        artId: 'heavy-machine',
+        name: 'Toilet roll machines',
+        specs: 'Tissue rewinding, perforating, cutting, and sealing production lines.',
       },
       {
-        artId: 'food-pouch',
-        name: 'Food pouches',
-        specs: 'Stand-up barrier pouches, matte or gloss bags, and zip-lock packaging.',
+        artId: 'plastic-moulder',
+        name: 'Plastic & moulding machines',
+        specs: 'Nylon bag extruders, plastic crushers, blow moulders, and injection units.',
       },
       {
-        artId: 'custom-box',
-        name: 'Custom boxes',
-        specs: 'Printed retail cartons, rigid boxes, and corrugated shipping mailers.',
+        artId: 'footwear-press',
+        name: 'Slippers & footwear machines',
+        specs: 'EVA and PVC sole cutting, moulding presses, and strap assembly equipment.',
       },
     ],
   },
   {
-    id: 'food-hospitality',
-    name: 'Food & Hospitality',
-    tagline: 'Takeaway containers, branded drink cups, and delivery bags for kitchens and cafes.',
+    id: 'construction',
+    name: 'Construction Equipment',
+    tagline: 'Site machinery, heavy tools, and building fittings sourced for contractors and developers.',
     items: [
       {
-        artId: 'coffee-cup',
-        name: 'Drink cups',
-        specs: 'Single or double-wall paper cups with matching lids and custom print.',
+        artId: 'concrete-mixer',
+        name: 'Mixers & block machines',
+        specs: 'Concrete mixers, interlocking block machines, plate compactors, and hoists.',
       },
       {
-        artId: 'takeout-box',
-        name: 'Takeout boxes',
-        specs: 'Grease-resistant meal cartons and delivery containers sized to your menu.',
+        artId: 'power-drill',
+        name: 'Industrial power tools',
+        specs: 'Heavy-duty drills, cutting saws, welding sets, and site safety equipment.',
       },
       {
-        artId: 'kraft-bag',
-        name: 'Delivery bags',
-        specs: 'Sturdy kraft paper bags with flat or twisted handles and logo printing.',
+        artId: 'building-fixture',
+        name: 'Sanitary & building fittings',
+        specs: 'Modern bathroom fixtures, architectural hardware, smart locks, and electrical panels.',
       },
     ],
   },
   {
-    id: 'tech',
-    name: 'Tech & Gadgets',
-    tagline: 'Consumer electronics accessories and audio gear sourced to your specification.',
+    id: 'gadgets',
+    name: 'Gadget Stores',
+    tagline: 'Fast-moving consumer electronics, phone accessories, and audio stock for retail stores.',
     items: [
       {
-        artId: 'earbuds',
-        name: 'Earbuds',
-        specs: 'Wireless earbuds, charging cases, and custom protective sleeves.',
+        artId: 'smartphone',
+        name: 'Phone & tablet accessories',
+        specs: 'Protective cases, tempered glass, stands, hubs, and content-creator kits.',
       },
       {
         artId: 'power-bank',
-        name: 'Power banks',
-        specs: 'Fast-charging power banks, wall adapters, and branded cables.',
+        name: 'Power banks & chargers',
+        specs: 'High-capacity power banks, fast wall adapters, and durable charging cables.',
       },
       {
-        artId: 'speaker',
-        name: 'Speakers',
-        specs: 'Portable Bluetooth speakers and desktop audio accessories.',
+        artId: 'earbuds',
+        name: 'Audio & wearables',
+        specs: 'Wireless earbuds, portable speakers, smartwatches, and retail-packaged audio.',
       },
     ],
   },
   {
-    id: 'fashion-merch',
+    id: 'car-parts',
+    name: 'Car Spare Parts',
+    tagline: 'Replacement mechanical, suspension, and electrical spares matched to part numbers.',
+    items: [
+      {
+        artId: 'brake-disc',
+        name: 'Brake & suspension parts',
+        specs: 'Brake pads, rotors, shock absorbers, control arms, and wheel bearings.',
+      },
+      {
+        artId: 'engine-part',
+        name: 'Engine & service parts',
+        specs: 'Oil and air filters, spark plugs, belts, fuel pumps, and replacement sensors.',
+      },
+      {
+        artId: 'headlamp',
+        name: 'Auto body & electrical',
+        specs: 'Headlamps, alternators, starter motors, mirrors, and fleet maintenance kits.',
+      },
+    ],
+  },
+  {
+    id: 'solar-power',
+    name: 'Solar & Power',
+    tagline: 'Backup power hardware for homes, installers, offices, and commercial sites.',
+    items: [
+      {
+        artId: 'solar-panel',
+        name: 'Solar panels',
+        specs: 'High-efficiency monocrystalline solar panels sized for residential or commercial roofs.',
+      },
+      {
+        artId: 'inverter',
+        name: 'Inverters & controllers',
+        specs: 'Pure sine-wave and hybrid inverters with MPPT solar charge controllers.',
+      },
+      {
+        artId: 'battery-pack',
+        name: 'Lithium & deep-cycle batteries',
+        specs: 'Wall-mounted and rack LiFePO4 battery banks and tubular backup batteries.',
+      },
+    ],
+  },
+  {
+    id: 'household',
+    name: 'Household Items',
+    tagline: 'Everyday cookware, organisers, and home appliances sourced in bulk for stores and homes.',
+    items: [
+      {
+        artId: 'cookware',
+        name: 'Cookware & kitchenware',
+        specs: 'Non-stick cookware sets, vacuum flasks, food warmers, and utensil kits.',
+      },
+      {
+        artId: 'storage-bin',
+        name: 'Home storage & organisers',
+        specs: 'Airtight food containers, stackable bins, wardrobe racks, and bathroom caddies.',
+      },
+      {
+        artId: 'home-appliance',
+        name: 'Small home appliances',
+        specs: 'Blenders, electric kettles, air fryers, rechargeable fans, and lighting fixtures.',
+      },
+    ],
+  },
+  {
+    id: 'fashion',
     name: 'Fashion & Merch',
-    tagline: 'Branded apparel, blanks, bags, and drinkware for customers and teams.',
+    tagline: 'Bulk apparel, blanks, bags, and accessories sourced for clothing brands and retailers.',
     items: [
       {
         artId: 't-shirt',
-        name: 'T-shirts',
-        specs: 'Custom fabric weights, colourways, neck labels, and print finishes.',
+        name: 'Apparel & blanks',
+        specs: 'T-shirts, hoodies, workwear, and custom fabric weights, colourways, and labels.',
       },
       {
         artId: 'tote-bag',
-        name: 'Tote bags',
-        specs: 'Canvas and woven tote bags built for retail packaging or events.',
+        name: 'Bags & travel gear',
+        specs: 'Canvas totes, backpacks, travel bags, and wholesale footwear collections.',
       },
       {
         artId: 'mug',
-        name: 'Mugs',
-        specs: 'Ceramic mugs and insulated tumblers branded for retail or gifting.',
+        name: 'Branded merch & gifting',
+        specs: 'Custom drinkware, corporate welcome packs, and event merchandise runs.',
       },
     ],
   },
   {
-    id: 'corporate',
-    name: 'Corporate',
-    tagline: 'Everyday branded materials, uniforms, and onboarding kits for organisations.',
+    id: 'hospitality',
+    name: 'Hospitality & Packaging',
+    tagline: 'Hotel equipment, commercial kitchenware, and branded containers for food and beauty brands.',
     items: [
       {
-        artId: 'id-card',
-        name: 'ID cards',
-        specs: 'Printed lanyards, badge holders, and staff access card accessories.',
+        artId: 'hotel-tray',
+        name: 'Hotel & kitchen supplies',
+        specs: 'Chafing dishes, commercial tableware, linens, and restaurant service gear.',
       },
       {
-        artId: 'notebook',
-        name: 'Notebooks',
-        specs: 'Hardcover notebooks, folders, and branded welcome kits for staff.',
+        artId: 'takeout-box',
+        name: 'Food & drink packaging',
+        specs: 'Custom-printed paper cups, grease-resistant takeout boxes, and kraft bags.',
       },
       {
-        artId: 'pen',
-        name: 'Pens',
-        specs: 'Engraved metal or matte branded pens and office stationery sets.',
+        artId: 'cosmetic-jar',
+        name: 'Beauty & retail packaging',
+        specs: 'Glass and PET cosmetic jars, pump bottles, barrier pouches, and custom boxes.',
       },
     ],
   },
@@ -150,21 +216,20 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ onOpenInquiry })
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto text-center space-y-3 mb-10">
           <h2 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">
-            What you can buy
+            What you can source
           </h2>
           <p className="text-base sm:text-lg text-ink-muted">
-            Five common categories we source from international suppliers. Ask us about anything else you need.
+            Eight core categories we source from international suppliers. Ask us about any other machine, spare part, or product you need.
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label="Product categories"
+          aria-label="Sourcing categories"
           className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 mb-8"
         >
           {CATEGORIES.map((cat, idx) => {
             const isSelected = activeIndex === idx;
-            const spanLastOnMobile = idx === CATEGORIES.length - 1 && CATEGORIES.length % 2 === 1;
             return (
               <button
                 key={cat.id}
@@ -174,9 +239,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ onOpenInquiry })
                 aria-selected={isSelected}
                 aria-controls={`goods-panel-${cat.id}`}
                 onClick={() => selectIndex(idx)}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold border transition-colors ${
-                  spanLastOnMobile ? 'col-span-2 sm:col-span-1' : ''
-                } ${
+                className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors ${
                   isSelected
                     ? 'bg-brand text-brand-ink border-brand'
                     : 'bg-surface hover:bg-surface-subtle text-ink border-line'

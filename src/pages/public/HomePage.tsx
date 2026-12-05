@@ -31,7 +31,7 @@ export const HomePage: React.FC = () => {
             Ready to source your next order?
           </h2>
           <p className="text-base sm:text-lg text-ink-muted max-w-2xl mx-auto leading-relaxed">
-            Share what you want to buy, your target quantity, and your delivery city in Nigeria. We will come back with an itemised written quote.
+            Share what you want to source, your target quantity, and your delivery city in Nigeria. We will come back with an itemised written quote.
           </p>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
             <Button

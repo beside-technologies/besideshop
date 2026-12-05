@@ -8,12 +8,12 @@ interface HeroProps {
 }
 
 const HERO_TILES: { id: GoodsArtId; label: string; delay: string }[] = [
-  { id: 'cosmetic-jar', label: 'Packaging jars', delay: '0s' },
-  { id: 'custom-box', label: 'Custom cartons', delay: '0.1s' },
-  { id: 'earbuds', label: 'Tech accessories', delay: '0.2s' },
-  { id: 't-shirt', label: 'Branded apparel', delay: '0.3s' },
-  { id: 'mug', label: 'Merchandise', delay: '0.4s' },
-  { id: 'notebook', label: 'Corporate kits', delay: '0.5s' },
+  { id: 'heavy-machine', label: 'Heavy machines', delay: '0s' },
+  { id: 'concrete-mixer', label: 'Construction gear', delay: '0.1s' },
+  { id: 'smartphone', label: 'Gadget stock', delay: '0.2s' },
+  { id: 'brake-disc', label: 'Car spare parts', delay: '0.3s' },
+  { id: 'solar-panel', label: 'Solar & power', delay: '0.4s' },
+  { id: 'cookware', label: 'Household & more', delay: '0.5s' },
 ];
 
 export const Hero: React.FC<HeroProps> = ({ onStartRequest }) => {
@@ -29,11 +29,11 @@ export const Hero: React.FC<HeroProps> = ({ onStartRequest }) => {
 
             <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold text-ink tracking-tight leading-[1.1]">
               Tell us what you need.
-              <br className="hidden sm:inline" /> We help you get it here.
+              <br className="hidden sm:inline" /> We help you source it here.
             </h1>
 
             <p className="text-base sm:text-lg text-ink-muted max-w-2xl leading-relaxed">
-              Managed sourcing for Nigerian businesses and individuals, from request to delivery. We work with international suppliers to quote clearly, check your goods before dispatch, and deliver straight to your door.
+              Managed international sourcing for Nigerian businesses and individuals, from request to delivery. From heavy-duty machines and spare parts to gadgets, solar gear, and household stock, we quote clearly, inspect before dispatch, and deliver to your door.
             </p>
 
             <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-ink font-medium pt-1">
@@ -67,12 +67,12 @@ export const Hero: React.FC<HeroProps> = ({ onStartRequest }) => {
                 href="#services"
                 className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl text-base font-bold bg-surface hover:bg-surface-subtle text-ink border border-line-strong transition-colors"
               >
-                See what you can buy
+                See what you can source
               </a>
             </div>
           </div>
 
-          {/* Right Column: Ported 6-tile geometric goods art grid */}
+          {/* Right Column: 6-tile geometric sourcing art grid */}
           <div className="lg:col-span-5 space-y-3">
             <div className="grid grid-cols-3 gap-3" aria-hidden="true">
               {HERO_TILES.map((tile) => (

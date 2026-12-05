@@ -18,52 +18,52 @@ interface AudienceGroup {
 
 const AUDIENCES: AudienceGroup[] = [
   {
-    id: 'brands',
-    tabLabel: 'Beauty & Food Brands',
-    title: 'Beauty, food, and retail brands',
-    subtitle: 'Skincare, cosmetics, food, beverage, and consumer product businesses ordering custom packaging and containers.',
+    id: 'industrial',
+    tabLabel: 'Factories & Contractors',
+    title: 'Factories, manufacturers, and contractors',
+    subtitle: 'Operators sourcing heavy-duty production lines (toilet roll, plastic, slippers machines) and construction site equipment.',
     points: [
-      'Source jars, pouches, takeaway cartons, and branded boxes directly from international suppliers',
-      'Review sample photos or physical samples before bulk production runs proceed',
-      'Keep approved product specifications on file for faster reorders',
+      'Match voltage, output capacity, and spare-part kits before ordering from international suppliers',
+      'Receive pre-shipment photo and video machine checks before sea freight dispatch',
+      'Quote heavy freight, port clearing, and Nigerian delivery transparently under one order',
     ],
-    inquiryPreset: 'Packaging',
+    inquiryPreset: 'Heavy-Duty Machines',
   },
   {
-    id: 'tech',
-    tabLabel: 'Tech Sellers & Teams',
-    title: 'Tech sellers and product teams',
-    subtitle: 'Businesses sourcing consumer gadgets, charging gear, audio accessories, and protective cases.',
+    id: 'dealers',
+    tabLabel: 'Gadget, Auto & Solar Dealers',
+    title: 'Gadget stores, auto parts dealers, and solar installers',
+    subtitle: 'High-turnover wholesalers and retail outlets restocking phones accessories, car spare parts, panels, inverters, and batteries.',
     points: [
-      'Source accessories and branded hardware matched to your specification sheet',
-      'Compare air and sea freight options side by side on your written quote',
-      'Receive dated photo and video checks before goods leave the supplier',
+      'Match exact OEM part numbers, capacities, and retail packaging specs on every batch',
+      'Compare air and sea freight timelines side by side on your written quote',
+      'Keep approved specifications saved for straightforward repeat restocking',
     ],
-    inquiryPreset: 'Tech & Gadgets',
+    inquiryPreset: 'Car Spare Parts & Gadgets',
+  },
+  {
+    id: 'retail',
+    tabLabel: 'Retail, Fashion & Hospitality',
+    title: 'Household stores, fashion labels, hotels, and food brands',
+    subtitle: 'Businesses sourcing cookware, home organisers, bulk apparel, hotel supplies, and custom packaging.',
+    points: [
+      'Review sample photos or physical samples before bulk production runs proceed',
+      'Consolidate tableware, packaging, household stock, or apparel under one written quote',
+      'Every fixed and estimated cost line is clearly marked before you pay',
+    ],
+    inquiryPreset: 'Household, Fashion & Hospitality',
   },
   {
     id: 'corporate',
-    tabLabel: 'Corporate Organisations',
-    title: 'Corporate organisations and institutions',
-    subtitle: 'Companies, agencies, schools, and hospitality groups sourcing branded materials at scale.',
+    tabLabel: 'Corporate & Personal Sourcing',
+    title: 'Corporate teams and individual sourcing requests',
+    subtitle: 'Organisations, offices, and individuals placing direct international orders without paperwork bottlenecks.',
     points: [
-      'Submit requests immediately without onboarding blockers or long paperwork',
-      'Add CAC and TIN details only when you need corporate tax invoices or business credit',
-      'Order staff ID kits, notebooks, uniforms, and event merchandise under one invoice',
+      'Individuals and businesses can submit sourcing requests immediately with zero onboarding friction',
+      'Add CAC and TIN details only when your company needs formal tax invoices or credit',
+      'Pay by Nigerian bank transfer against official invoices once you approve your quote',
     ],
-    inquiryPreset: 'Corporate',
-  },
-  {
-    id: 'individuals',
-    tabLabel: 'Individuals & Traders',
-    title: 'Individuals and independent traders',
-    subtitle: 'Solo founders, boutique owners, and personal buyers placing direct international orders.',
-    points: [
-      'No registered company required to request a quote or place an order',
-      'Plain-English quotes showing every fixed and estimated cost upfront',
-      'Pay by Nigerian bank transfer once you review and approve your quote',
-    ],
-    inquiryPreset: 'Personal or boutique sourcing',
+    inquiryPreset: 'Corporate or Personal Sourcing',
   },
 ];
 
@@ -79,13 +79,13 @@ export const WhoWeServe: React.FC<WhoWeServeProps> = ({ onStartRequest }) => {
             Who we serve
           </h2>
           <p className="text-base sm:text-lg text-ink-muted">
-            One clear sourcing workflow for businesses, organisations, and individuals across Nigeria.
+            One structured sourcing workflow for factories, dealers, retailers, organisations, and individuals across Nigeria.
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label="Buyer groups"
+          aria-label="Customer groups"
           className="grid grid-cols-2 lg:flex lg:flex-wrap items-center justify-center gap-2 mb-8"
         >
           {AUDIENCES.map((group, idx) => {
@@ -99,7 +99,7 @@ export const WhoWeServe: React.FC<WhoWeServeProps> = ({ onStartRequest }) => {
                 aria-selected={isSelected}
                 aria-controls={`audience-panel-${group.id}`}
                 onClick={() => setActiveIdx(idx)}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold border transition-colors ${
+                className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors ${
                   isSelected
                     ? 'bg-brand text-brand-ink border-brand'
                     : 'bg-surface hover:bg-surface-subtle text-ink border-line'

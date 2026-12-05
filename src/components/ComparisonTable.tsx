@@ -43,7 +43,7 @@ export const ComparisonTable: React.FC = () => {
             Importing on your own vs. BesideShop
           </h2>
           <p className="text-base sm:text-lg text-ink-muted">
-            See how managed sourcing removes the friction of buying from international suppliers.
+            See how managed sourcing removes the friction of sourcing from international suppliers.
           </p>
         </div>
 

@@ -29,7 +29,7 @@ export const Footer: React.FC<FooterProps> = ({
               <button
                 type="button"
                 onClick={onStartRequest}
-                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-brand-ink text-xs font-bold transition-colors"
+                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#5149D0] hover:bg-[#625AE0] text-white text-xs font-bold transition-colors"
               >
                 Start a sourcing request
               </button>
@@ -39,32 +39,37 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Categories */}
           <div className="lg:col-span-2 space-y-3">
             <h3 className="text-xs font-bold text-inverse-ink uppercase tracking-wider">
-              What You Can Buy
+              What You Can Source
             </h3>
             <ul className="space-y-2.5 text-sm text-inverse-muted">
               <li>
                 <Link to="/#services" className="hover:text-inverse-ink transition-colors">
-                  Packaging
+                  Heavy-Duty Machines
                 </Link>
               </li>
               <li>
                 <Link to="/#services" className="hover:text-inverse-ink transition-colors">
-                  Food & Hospitality
+                  Construction Equipment
                 </Link>
               </li>
               <li>
                 <Link to="/#services" className="hover:text-inverse-ink transition-colors">
-                  Tech & Gadgets
+                  Gadget Stores
                 </Link>
               </li>
               <li>
                 <Link to="/#services" className="hover:text-inverse-ink transition-colors">
-                  Fashion & Merch
+                  Car Spare Parts
                 </Link>
               </li>
               <li>
                 <Link to="/#services" className="hover:text-inverse-ink transition-colors">
-                  Corporate Items
+                  Solar & Household
+                </Link>
+              </li>
+              <li>
+                <Link to="/#services" className="hover:text-inverse-ink transition-colors">
+                  Fashion & Hospitality
                 </Link>
               </li>
             </ul>

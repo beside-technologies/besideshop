@@ -40,9 +40,29 @@ describe('Phase 3 landing page structure and copy standards', () => {
     }
   });
 
-  it('includes all 5 goods categories with Request this prefill and illustration disclaimer', () => {
+  it('uses the dark footer logo and header style plus all 8 sourcing categories with "source" copy', () => {
+    const navbar = fs.readFileSync(path.join(ROOT, 'src/components/Navbar.tsx'), 'utf-8');
+    expect(navbar).toContain('bg-inverse-bg');
+    expect(navbar).toContain('variant="dark"');
+
+    const hero = fs.readFileSync(path.join(ROOT, 'src/components/Hero.tsx'), 'utf-8');
+    expect(hero).toContain('See what you can source');
+    expect(hero).not.toMatch(/\bbuy\b/i);
+
     const goods = fs.readFileSync(path.join(ROOT, 'src/components/ProductCatalog.tsx'), 'utf-8');
-    for (const cat of ['Packaging', 'Food & Hospitality', 'Tech & Gadgets', 'Fashion & Merch', 'Corporate']) {
+    expect(goods).toContain('What you can source');
+    expect(goods).not.toMatch(/\bWhat you can buy\b/i);
+
+    for (const cat of [
+      'Heavy-Duty Machines',
+      'Construction Equipment',
+      'Gadget Stores',
+      'Car Spare Parts',
+      'Solar & Power',
+      'Household Items',
+      'Fashion & Merch',
+      'Hospitality & Packaging',
+    ]) {
       expect(goods).toContain(cat);
     }
     expect(goods).toContain('Request this');
