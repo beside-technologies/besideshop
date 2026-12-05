@@ -92,7 +92,6 @@ export async function uploadPrivateAsset(opts: {
     throw new Error('Backend storage is not connected yet.');
   }
 
-  // Step 1: Request one-time signed Cloudinary upload parameters from Supabase Edge Function
   const { data, error } = await supabase.functions.invoke('cloudinary-sign-upload', {
     body: {
       purpose: opts.purpose,
@@ -109,7 +108,6 @@ export async function uploadPrivateAsset(opts: {
 
   const signed = SignedUploadResponseSchema.parse(data);
 
-  // Step 2: Upload directly to Cloudinary with real progress events (API secret never touches browser)
   const formData = new FormData();
   formData.append('file', opts.file);
   formData.append('api_key', signed.apiKey);
@@ -179,6 +177,39 @@ export async function getSignedDownloadUrl(opts: {
 
   if (error || !data) {
     throw new Error(error?.message || 'Unable to generate a signed download link.');
+  }
+
+  return SignedDownloadResponseSchema.parse(data);
+}
+
+/**
+ * Generates (if not yet generated) and returns a 5-minute signed private URL
+ * for an official server-backed BesideShop Invoice or Receipt PDF.
+ */
+export async function getOfficialOrderDocumentUrl(opts: {
+  kind: 'invoice' | 'receipt';
+  recordId: string;
+  asAttachment?: boolean;
+}): Promise<{ url: string; expiresAt: number }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error('Backend storage is not connected yet.');
+  }
+
+  const { data, error } = await supabase.functions.invoke('generate-order-document', {
+    body: {
+      kind: opts.kind,
+      recordId: opts.recordId,
+      asAttachment: Boolean(opts.asAttachment),
+    },
+  });
+
+  if (error || !data) {
+    const serverErr =
+      typeof data === 'object' && data && 'error' in data && typeof data.error === 'string'
+        ? data.error
+        : null;
+    throw new Error(serverErr || error?.message || 'Unable to generate official PDF.');
   }
 
   return SignedDownloadResponseSchema.parse(data);

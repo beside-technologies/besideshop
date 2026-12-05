@@ -8,9 +8,11 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Download,
+  ExternalLink,
   Eye,
   EyeOff,
-  Landmark,
+  FileText,
   Loader2,
   Lock,
   Package,
@@ -20,11 +22,13 @@ import {
 import { RequestsPage, ProcurementRequest } from '../../components/portal/RequestsPage.tsx';
 import { RequestDetailPage, RequestDetailData } from '../../components/portal/RequestDetailPage.tsx';
 import { RequestFormWizard } from '../../components/portal/NewRequestModal.tsx';
+import { OrderPaymentPanel } from '../../components/portal/OrderPaymentPanel.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlock.tsx';
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { getSupabaseClient } from '../../lib/supabase.ts';
+import { getOfficialOrderDocumentUrl, getSignedDownloadUrl } from '../../lib/storage.ts';
 import {
   MIN_PASSWORD_LENGTH,
   accountSettingsSchema,
@@ -39,6 +43,7 @@ import {
   QUOTE_LINE_TYPE_LABELS,
   SHIPPING_MODE_LABELS,
 } from '../../lib/quoteValidation.ts';
+import { INVOICE_STATUS_META, PAYMENT_STATUS_META } from '../../lib/paymentValidation.ts';
 import type {
   AccountType,
   AttachmentRow,
@@ -47,9 +52,11 @@ import type {
   NotificationRow,
   OrderMilestoneRow,
   OrderRow,
+  PaymentRow,
   QuoteLineRow,
   QuoteOptionRow,
   QuoteRow,
+  ReceiptRow,
   RequestItemRow,
   RequestRow,
 } from '../../lib/database.types.ts';
@@ -593,6 +600,7 @@ export const OrdersPage: React.FC = () => {
 export const OrderDetailPage: React.FC = () => {
   const { reference } = useParams();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const orderQuery = useQuery({
     queryKey: ['customer-order-detail', user?.id, reference],
@@ -610,7 +618,12 @@ export const OrderDetailPage: React.FC = () => {
       if (ordErr) throw new Error(ordErr.message);
       if (!orderRow) return null;
 
-      const [{ data: milestones }, { data: invoices }] = await Promise.all([
+      const [
+        { data: milestones },
+        { data: invoices },
+        { data: payments },
+        { data: receipts },
+      ] = await Promise.all([
         supabase
           .from('order_milestones')
           .select('*')
@@ -623,12 +636,24 @@ export const OrderDetailPage: React.FC = () => {
           .neq('status', 'void')
           .order('created_at', { ascending: false })
           .limit(1),
+        supabase
+          .from('payments')
+          .select('*')
+          .eq('order_id', orderRow.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('receipts')
+          .select('*')
+          .eq('order_id', orderRow.id)
+          .order('issued_at', { ascending: false }),
       ]);
 
       return {
         order: orderRow as OrderRow,
         milestones: (milestones as OrderMilestoneRow[]) ?? [],
         invoice: ((invoices as InvoiceRow[]) ?? [])[0] ?? null,
+        payments: (payments as PaymentRow[]) ?? [],
+        receipts: (receipts as ReceiptRow[]) ?? [],
       };
     },
   });
@@ -663,8 +688,20 @@ export const OrderDetailPage: React.FC = () => {
     );
   }
 
-  const { order, milestones, invoice } = orderQuery.data;
+  const { order, milestones, invoice, payments, receipts } = orderQuery.data;
   const meta = ORDER_STATUS_META[order.status];
+
+  const handleRefreshOrder = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['customer-order-detail', user?.id, reference],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['customer-orders', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-payments-hub', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-dashboard-summary', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] }),
+    ]);
+  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -692,53 +729,14 @@ export const OrderDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Official Server Invoice Snapshot (only shown when issued from live payment_accounts) */}
-      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Landmark className="w-4 h-4 text-accent" />
-          <h2 className="text-base font-bold text-ink">Official invoice & payment status</h2>
-        </div>
-
-        {invoice && invoice.bank_name && invoice.account_number ? (
-          <div className="space-y-3">
-            <div className="p-4 rounded-xl bg-surface-soft border border-line grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-              <div>
-                <div className="text-ink-muted">Invoice number</div>
-                <div className="font-mono font-bold text-ink">{invoice.invoice_number}</div>
-              </div>
-              <div>
-                <div className="text-ink-muted">Amount due</div>
-                <div className="font-mono font-bold text-accent">
-                  {formatMinorMoney(invoice.total_minor, invoice.currency)}
-                </div>
-              </div>
-              <div>
-                <div className="text-ink-muted">Bank name</div>
-                <div className="font-bold text-ink">{invoice.bank_name}</div>
-              </div>
-              <div>
-                <div className="text-ink-muted">Account name</div>
-                <div className="font-bold text-ink">{invoice.account_name}</div>
-              </div>
-              <div>
-                <div className="text-ink-muted">Account number</div>
-                <div className="font-mono font-bold text-ink">{invoice.account_number}</div>
-              </div>
-              <div>
-                <div className="text-ink-muted">Transfer reference</div>
-                <div className="font-mono font-bold text-ink">{invoice.payment_reference}</div>
-              </div>
-            </div>
-            <p className="text-xs text-ink-muted leading-relaxed">
-              Bank transfer proof upload and staff payment confirmation connect in Phase 8. Orders remain in <strong>Awaiting payment</strong> until cleared funds are verified against the bank statement.
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-ink-muted leading-relaxed">
-            Your order is recorded as <strong>Awaiting payment</strong>. BesideShop finance will issue official invoice bank transfer details once the active settlement account for {order.currency} is assigned.
-          </p>
-        )}
-      </div>
+      {/* Live Official Invoice, Bank Transfer Proof Upload, and Official Receipts */}
+      <OrderPaymentPanel
+        order={order}
+        invoice={invoice}
+        payments={payments}
+        receipts={receipts}
+        onPaymentSubmitted={handleRefreshOrder}
+      />
 
       {/* Frozen Accepted Quote Snapshot */}
       <div className="bg-surface rounded-xl border border-line overflow-hidden">
@@ -804,6 +802,84 @@ export const OrderDetailPage: React.FC = () => {
 };
 
 export const PaymentsPage: React.FC = () => {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<'invoices' | 'payments' | 'receipts'>('invoices');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const hubQuery = useQuery({
+    queryKey: ['customer-payments-hub', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+
+      const [
+        { data: orders, error: ordErr },
+        { data: invoices, error: invErr },
+        { data: payments, error: payErr },
+        { data: receipts, error: recErr },
+      ] = await Promise.all([
+        supabase.from('orders').select('id, reference, status, currency, snapshot_total_minor'),
+        supabase.from('invoices').select('*').order('created_at', { ascending: false }),
+        supabase.from('payments').select('*').order('created_at', { ascending: false }),
+        supabase.from('receipts').select('*').order('issued_at', { ascending: false }),
+      ]);
+
+      if (ordErr) throw new Error(ordErr.message);
+      if (invErr) throw new Error(invErr.message);
+      if (payErr) throw new Error(payErr.message);
+      if (recErr) throw new Error(recErr.message);
+
+      const orderRefById = new Map<string, string>();
+      for (const o of (orders as Array<{ id: string; reference: string }>) ?? []) {
+        orderRefById.set(o.id, o.reference);
+      }
+
+      return {
+        orderRefById,
+        invoices: (invoices as InvoiceRow[]) ?? [],
+        payments: (payments as PaymentRow[]) ?? [],
+        receipts: (receipts as ReceiptRow[]) ?? [],
+      };
+    },
+  });
+
+  const handleOpenDoc = async (kind: 'invoice' | 'receipt', id: string) => {
+    setActionError(null);
+    setBusyId(`${kind}-${id}`);
+    try {
+      const { url } = await getOfficialOrderDocumentUrl({ kind, recordId: id, asAttachment: true });
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : `Unable to download ${kind} PDF.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleOpenProof = async (paymentId: string) => {
+    setActionError(null);
+    setBusyId(`proof-${paymentId}`);
+    try {
+      const { url } = await getSignedDownloadUrl({
+        table: 'payments',
+        recordId: paymentId,
+        asAttachment: false,
+      });
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to open transfer proof.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const invoices = hubQuery.data?.invoices ?? [];
+  const payments = hubQuery.data?.payments ?? [];
+  const receipts = hubQuery.data?.receipts ?? [];
+  const orderRefById = hubQuery.data?.orderRefById ?? new Map<string, string>();
+
   return (
     <div className="space-y-6">
       <div>
@@ -811,18 +887,243 @@ export const PaymentsPage: React.FC = () => {
           Payments, Invoices & Receipts
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Official payment details appear here only for accepted server-backed orders.
+          Official server invoices, uploaded bank transfer proofs, and confirmed receipts across your orders.
         </p>
       </div>
-      <EmptyState
-        title="Bank transfer proof & receipt tracking connects in Phase 8"
-        description="Accepted orders already show their official server invoice inside /app/orders. Manual proof uploads and verified receipts connect next in Phase 8."
-        actionNode={
-          <LinkButton to="/app/orders" variant="secondary">
-            View orders
-          </LinkButton>
-        }
-      />
+
+      <div className="inline-flex flex-wrap rounded-xl bg-surface p-1 border border-line" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'invoices'}
+          onClick={() => setTab('invoices')}
+          className={`px-4 py-2 min-h-[38px] rounded-lg text-xs sm:text-sm font-bold transition-colors ${
+            tab === 'invoices' ? 'bg-brand text-brand-ink' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          Invoices ({invoices.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'payments'}
+          onClick={() => setTab('payments')}
+          className={`px-4 py-2 min-h-[38px] rounded-lg text-xs sm:text-sm font-bold transition-colors ${
+            tab === 'payments' ? 'bg-brand text-brand-ink' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          Payment Proofs ({payments.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'receipts'}
+          onClick={() => setTab('receipts')}
+          className={`px-4 py-2 min-h-[38px] rounded-lg text-xs sm:text-sm font-bold transition-colors ${
+            tab === 'receipts' ? 'bg-brand text-brand-ink' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          Official Receipts ({receipts.length})
+        </button>
+      </div>
+
+      {actionError && (
+        <div role="alert" className="status-danger rounded-xl border px-4 py-3 text-xs sm:text-sm">
+          {actionError}
+        </div>
+      )}
+
+      {hubQuery.isLoading ? (
+        <LoadingState label="Loading invoices, payments, and receipts..." />
+      ) : hubQuery.isError ? (
+        <ErrorState
+          title="Unable to load payment records"
+          description={
+            hubQuery.error instanceof Error ? hubQuery.error.message : 'Please try again.'
+          }
+          onRetry={() => void hubQuery.refetch()}
+        />
+      ) : tab === 'invoices' ? (
+        invoices.length === 0 ? (
+          <EmptyState
+            title="No official invoices yet"
+            description="Invoices are issued automatically when you accept a written quote."
+            actionNode={
+              <LinkButton to="/app/requests" variant="secondary">
+                View requests
+              </LinkButton>
+            }
+          />
+        ) : (
+          <div className="space-y-3">
+            {invoices.map((inv) => {
+              const orderRef = orderRefById.get(inv.order_id);
+              const invMeta = INVOICE_STATUS_META[inv.status];
+              return (
+                <div
+                  key={inv.id}
+                  className="bg-surface rounded-xl border border-line p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-ink">
+                        {inv.invoice_number}
+                      </span>
+                      <StatusBadge tone={invMeta.tone} label={invMeta.label} />
+                    </div>
+                    <div className="text-xs text-ink-muted">
+                      Order {orderRef || inv.payment_reference} | {inv.bank_name || 'Bank pending'} | Issued {formatDateTime(inv.created_at)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-sm font-bold text-ink">
+                      {formatMinorMoney(inv.total_minor, inv.currency)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busyId === `invoice-${inv.id}`}
+                      onClick={() => void handleOpenDoc('invoice', inv.id)}
+                      className="min-h-[36px] text-xs px-3 py-1.5"
+                    >
+                      {busyId === `invoice-${inv.id}` ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                      <span>PDF</span>
+                    </Button>
+                    {orderRef && (
+                      <LinkButton
+                        to={`/app/orders/${encodeURIComponent(orderRef)}`}
+                        variant="primary"
+                        className="min-h-[36px] text-xs px-3 py-1.5"
+                      >
+                        Open order
+                      </LinkButton>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : tab === 'payments' ? (
+        payments.length === 0 ? (
+          <EmptyState
+            title="No payment proofs uploaded yet"
+            description="Open an accepted order to view official bank transfer details and upload your proof of transfer."
+            actionNode={
+              <LinkButton to="/app/orders" variant="secondary">
+                View orders
+              </LinkButton>
+            }
+          />
+        ) : (
+          <div className="space-y-3">
+            {payments.map((pay) => {
+              const orderRef = orderRefById.get(pay.order_id);
+              const pMeta = PAYMENT_STATUS_META[pay.status];
+              return (
+                <div
+                  key={pay.id}
+                  className="bg-surface rounded-xl border border-line p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-ink">
+                        {formatMinorMoney(pay.submitted_amount_minor, pay.currency)}
+                      </span>
+                      <StatusBadge tone={pMeta.tone} label={pMeta.label} />
+                    </div>
+                    <div className="text-xs text-ink-muted">
+                      Order {orderRef || pay.order_id.slice(0, 8)} | Ref {pay.transfer_reference || 'N/A'} | Uploaded {formatDateTime(pay.created_at)}
+                    </div>
+                    {pay.review_notes && (
+                      <div className="text-xs text-ink-muted">Finance note: {pay.review_notes}</div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {pay.proof_cloudinary_public_id && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={busyId === `proof-${pay.id}`}
+                        onClick={() => void handleOpenProof(pay.id)}
+                        className="min-h-[36px] text-xs px-3 py-1.5"
+                      >
+                        {busyId === `proof-${pay.id}` ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        )}
+                        <span>Proof</span>
+                      </Button>
+                    )}
+                    {orderRef && (
+                      <LinkButton
+                        to={`/app/orders/${encodeURIComponent(orderRef)}`}
+                        variant="secondary"
+                        className="min-h-[36px] text-xs px-3 py-1.5"
+                      >
+                        Open order
+                      </LinkButton>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : receipts.length === 0 ? (
+        <EmptyState
+          title="No official receipts issued yet"
+          description="Receipts are generated strictly after BesideShop Finance verifies cleared bank funds."
+        />
+      ) : (
+        <div className="space-y-3">
+          {receipts.map((rec) => {
+            const orderRef = orderRefById.get(rec.order_id);
+            return (
+              <div
+                key={rec.id}
+                className="bg-surface rounded-xl border border-line p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-bold text-ink">
+                      {rec.receipt_number}
+                    </span>
+                    <StatusBadge tone="success" label="Verified receipt" />
+                  </div>
+                  <div className="text-xs text-ink-muted">
+                    Order {orderRef || rec.order_id.slice(0, 8)} | Issued {formatDateTime(rec.issued_at)}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-mono text-sm font-bold text-ink">
+                    {formatMinorMoney(rec.amount_minor, rec.currency)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={busyId === `receipt-${rec.id}`}
+                    onClick={() => void handleOpenDoc('receipt', rec.id)}
+                    className="min-h-[36px] text-xs px-3 py-1.5"
+                  >
+                    {busyId === `receipt-${rec.id}` ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5" />
+                    )}
+                    <span>Download Receipt PDF</span>
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

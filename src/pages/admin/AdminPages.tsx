@@ -33,21 +33,11 @@ function formatDateTime(iso: string): string {
   }
 }
 
+import { AdminPaymentProofQueue } from './AdminPaymentsReviewModule.tsx';
+
 export { AdminQueuePage, AdminRequestDetailPage } from './AdminRequestsModule.tsx';
 export { AdminSuppliersPage } from './AdminSuppliersModule.tsx';
-
-export const AdminOrdersPage: React.FC = () => (
-  <div className="space-y-6">
-    <div>
-      <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Orders & Milestones</h1>
-      <p className="text-sm text-ink-muted mt-1">Manage active orders, sample approvals, dated photo evidence, and shipment milestones.</p>
-    </div>
-    <EmptyState
-      title="No active orders loaded"
-      description="Accepted customer orders and private Cloudinary inspection uploads connect in Phases 8 and 9."
-    />
-  </div>
-);
+export { AdminOrdersPage, AdminOrderDetailPage } from './AdminOrdersModule.tsx';
 
 export const AdminPaymentsPage: React.FC = () => {
   const { staffRole } = useAuth();
@@ -467,14 +457,8 @@ export const AdminPaymentsPage: React.FC = () => {
         )}
       </section>
 
-      {/* Phase 8 Payment Proof Queue */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold text-ink">Customer payment proof review</h2>
-        <EmptyState
-          title="No pending payment proofs"
-          description="Manual bank transfer proof uploads, cleared bank verification, and official receipt issuance connect in Phase 8."
-        />
-      </section>
+      {/* Live Customer Payment Proof Review Queue */}
+      <AdminPaymentProofQueue />
     </div>
   );
 };

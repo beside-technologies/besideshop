@@ -56,3 +56,9 @@ verify_jwt = true
 
 [functions.notify-quote-sent]
 verify_jwt = true
+
+[functions.generate-order-document]
+verify_jwt = true
+
+[functions.notify-payment-event]
+verify_jwt = true

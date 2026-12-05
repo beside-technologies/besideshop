@@ -330,6 +330,46 @@ export interface OrderMilestoneRow {
   updated_at: string;
 }
 
+export interface PaymentRow {
+  id: string;
+  order_id: string;
+  user_id: string;
+  organization_id: string | null;
+  method: 'bank_transfer' | 'paystack' | 'monnify';
+  currency: string;
+  expected_amount_minor: number;
+  submitted_amount_minor: number;
+  confirmed_amount_minor: number | null;
+  status: PaymentStatus;
+  transfer_reference: string | null;
+  storage_provider: 'cloudinary';
+  proof_cloudinary_public_id: string | null;
+  proof_cloudinary_resource_type: 'image' | 'raw' | null;
+  proof_cloudinary_delivery_type: 'authenticated' | null;
+  proof_original_filename: string | null;
+  proof_mime_type: string | null;
+  proof_byte_size: number | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaymentEventRow {
+  id: string;
+  payment_id: string | null;
+  provider: 'manual_bank' | 'paystack' | 'monnify';
+  provider_event_id: string;
+  event_type: string;
+  amount_minor: number;
+  currency: string;
+  payload: Record<string, unknown>;
+  processed_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface InvoiceRow {
   id: string;
   invoice_number: string;
@@ -343,6 +383,23 @@ export interface InvoiceRow {
   due_at: string | null;
   status: 'issued' | 'paid' | 'void';
   cloudinary_public_id: string | null;
+  cloudinary_resource_type: 'raw' | 'image' | null;
+  issued_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReceiptRow {
+  id: string;
+  receipt_number: string;
+  order_id: string;
+  payment_id: string;
+  currency: string;
+  amount_minor: number;
+  cloudinary_public_id: string | null;
+  cloudinary_resource_type: 'raw' | 'image' | null;
+  issued_by: string | null;
+  issued_at: string;
   created_at: string;
   updated_at: string;
 }
