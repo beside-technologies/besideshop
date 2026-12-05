@@ -22,6 +22,7 @@ export type GoodsArtId =
   | 'home-appliance'
   | 't-shirt'
   | 'tote-bag'
+  | 'sneaker'
   | 'mug'
   | 'hotel-tray'
   | 'cosmetic-jar'
@@ -327,6 +328,17 @@ export const GoodsIllustration: React.FC<GoodsIllustrationProps> = ({
             <path className="bs-o" d="M26 58h68l6 74H20z" />
             <path className="bs-o" d="M42 74V48a18 18 0 0 1 36 0v26" />
             <path className="bs-k" d="M46 94h28v18H46z" />
+          </>
+        );
+      case 'sneaker':
+        return (
+          <>
+            <path
+              className="bs-o"
+              d="M18 100V72l16-14c6 12 18 14 28 4l12 18c16 4 28 10 28 20v12H18z"
+            />
+            <path className="bs-k" d="M18 102h84v12H18z" />
+            <path className="bs-o" d="M56 72l10 6M64 80l10 6" />
           </>
         );
       case 'mug':

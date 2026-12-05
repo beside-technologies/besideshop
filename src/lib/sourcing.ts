@@ -19,7 +19,7 @@ export const SOURCING_CATEGORIES = [
   'Car Spare Parts',
   'Solar & Power',
   'Household Items',
-  'Fashion & Merch',
+  'Fashion',
   'Hospitality & Packaging',
   'Other Custom Sourcing',
 ] as const;

@@ -19,7 +19,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ headingAs = 'h2' }) => {
     {
       id: 'products',
       q: 'What types of products can BesideShop help me source?',
-      a: 'We source heavy-duty production machines (such as toilet roll, plastic, and slippers machines), construction equipment, gadget store stock, car spare parts, solar and power hardware, household items, fashion and merchandise, and hospitality or brand packaging. If you have specifications or photos for another lawful item, share your brief and we will confirm availability in your quote.',
+      a: 'We source heavy-duty production machines (such as toilet roll, plastic, and slippers machines), construction equipment, gadget store stock, car spare parts, solar and power hardware, household items, fashion, and hospitality or brand packaging. If you have specifications or photos for another lawful item, share your brief and we will confirm availability in your quote.',
     },
     {
       id: 'pricing',

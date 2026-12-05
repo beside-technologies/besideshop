@@ -155,23 +155,23 @@ const CATEGORIES: CatalogCategory[] = [
   },
   {
     id: 'fashion',
-    name: 'Fashion & Merch',
-    tagline: 'Bulk apparel, blanks, bags, and accessories sourced for clothing brands and retailers.',
+    name: 'Fashion',
+    tagline: 'Apparel, footwear, fabrics, bags, and accessories sourced for clothing brands and fashion retailers.',
     items: [
       {
         artId: 't-shirt',
         name: 'Apparel & blanks',
-        specs: 'T-shirts, hoodies, workwear, and custom fabric weights, colourways, and labels.',
+        specs: 'T-shirts, hoodies, ready-to-wear stock, custom fabric weights, colourways, and woven labels.',
       },
       {
         artId: 'tote-bag',
-        name: 'Bags & travel gear',
-        specs: 'Canvas totes, backpacks, travel bags, and wholesale footwear collections.',
+        name: 'Bags & accessories',
+        specs: 'Handbags, canvas totes, backpacks, caps, belts, and retail-ready fashion accessories.',
       },
       {
-        artId: 'mug',
-        name: 'Branded merch & gifting',
-        specs: 'Custom drinkware, corporate welcome packs, and event merchandise runs.',
+        artId: 'sneaker',
+        name: 'Footwear & fabrics',
+        specs: 'Sneakers, sandals, formal footwear runs, bulk textiles, and garment trims.',
       },
     ],
   },

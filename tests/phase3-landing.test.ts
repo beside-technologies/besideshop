@@ -56,6 +56,7 @@ describe('Phase 3 landing page structure and copy standards', () => {
     const goods = fs.readFileSync(path.join(ROOT, 'src/components/ProductCatalog.tsx'), 'utf-8');
     expect(goods).toContain('What you can source');
     expect(goods).not.toMatch(/\bWhat you can buy\b/i);
+    expect(goods).not.toMatch(/Fashion & Merch/i);
 
     for (const cat of [
       'Heavy-Duty Machines',
@@ -64,7 +65,7 @@ describe('Phase 3 landing page structure and copy standards', () => {
       'Car Spare Parts',
       'Solar & Power',
       'Household Items',
-      'Fashion & Merch',
+      'Fashion',
       'Hospitality & Packaging',
     ]) {
       expect(goods).toContain(cat);
