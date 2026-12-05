@@ -21,6 +21,7 @@ export const SOURCING_CATEGORIES = [
   'Household Items',
   'Fashion',
   'Hospitality & Packaging',
+  'Fast-Moving Consumer Goods (FMCG)',
   'Other Custom Sourcing',
 ] as const;
 

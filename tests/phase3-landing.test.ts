@@ -67,11 +67,12 @@ describe('Phase 3 landing page structure and copy standards', () => {
       'Household Items',
       'Fashion',
       'Hospitality & Packaging',
+      'Fast-Moving Consumer Goods (FMCG)',
     ]) {
       expect(goods).toContain(cat);
     }
     expect(goods).toContain('Request this');
-    expect(goods).toContain('Illustrations only.');
+    expect(goods).toContain('Sample product photography.');
     expect(goods).toContain('useAutoplayTabs');
 
     const sourcing = fs.readFileSync(path.join(ROOT, 'src/lib/sourcing.ts'), 'utf-8');
@@ -80,21 +81,26 @@ describe('Phase 3 landing page structure and copy standards', () => {
     }
   });
 
-  it('includes all 6 animated How It Works steps labelled as illustrations with no visible play/pause controls', () => {
+  it('includes all 6 animated How It Works steps with real mobile portal preview and no visible play/pause controls', () => {
     const how = fs.readFileSync(path.join(ROOT, 'src/components/HowItWorks.tsx'), 'utf-8');
     for (const label of ['Request', 'Quote', 'Payment', 'Checks', 'Shipping', 'Delivery']) {
       expect(how).toContain(`label: '${label}'`);
     }
-    expect(how).toContain('Illustration only.');
-    expect(how).toContain('HowItWorksScene');
+    expect(how).toContain('HowItWorksPhoneShowcase');
     expect(how).not.toMatch(/>\s*(Play|Pause)\s*</i);
+
+    const phone = fs.readFileSync(
+      path.join(ROOT, 'src/components/HowItWorksPhoneShowcase.tsx'),
+      'utf-8'
+    );
+    expect(phone).toContain('Sample mobile portal preview.');
   });
 
-  it('uses tabbed audiences with SVG scenes in WhoWeServe and animated figures in FeeCalculator', () => {
+  it('uses tabbed audiences with real editorial photography in WhoWeServe and animated figures in FeeCalculator', () => {
     const who = fs.readFileSync(path.join(ROOT, 'src/components/WhoWeServe.tsx'), 'utf-8');
     expect(who).toContain('role="tablist"');
-    expect(who).toContain('AudienceScene');
-    expect(who).toContain('Illustration only.');
+    expect(who).toContain('useAutoplayTabs');
+    expect(who).toContain('/images/audiences/');
 
     const calc = fs.readFileSync(path.join(ROOT, 'src/components/FeeCalculator.tsx'), 'utf-8');
     expect(calc).toContain('useAnimatedNumber');

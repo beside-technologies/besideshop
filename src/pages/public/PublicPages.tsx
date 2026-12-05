@@ -42,7 +42,7 @@ export const PricingPage: React.FC = () => {
   const { openInquiry } = useOutletContext<PublicOutletContext>();
   return (
     <div>
-      <FeeCalculator headingAs="h1" />
+      <FeeCalculator headingAs="h1" onStartRequest={(cat) => openInquiry(cat)} />
       <section className="py-14 bg-bg">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-4">
           <h2 className="text-2xl sm:text-3xl font-bold text-ink">Need a written quote for your goods?</h2>

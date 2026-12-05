@@ -1,95 +1,162 @@
-import React, { useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
-import { AudienceScene, AudienceSceneId } from './illustrations/BesideIllustrations.tsx';
+import React from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from './ui/Button.tsx';
+import { useAutoplayTabs } from '../hooks/useAutoplayTabs.ts';
 
 interface WhoWeServeProps {
   onStartRequest?: (category?: string) => void;
 }
 
 interface AudienceGroup {
-  id: AudienceSceneId;
+  id: string;
+  num: string;
   tabLabel: string;
+  eyebrow: string;
   title: string;
   subtitle: string;
+  image: string;
+  imageAlt: string;
+  proofBadge: string;
+  proofTitle: string;
+  proofMetrics: [string, string];
   points: string[];
+  ctaLabel: string;
   inquiryPreset: string;
 }
+
+const AUDIENCE_INTERVAL_MS = 6000;
 
 const AUDIENCES: AudienceGroup[] = [
   {
     id: 'industrial',
+    num: '01',
     tabLabel: 'Factories & Contractors',
-    title: 'Factories, manufacturers, and contractors',
-    subtitle: 'Operators sourcing heavy-duty production lines (toilet roll, plastic, slippers machines) and construction site equipment.',
+    eyebrow: 'For Factories & Contractors',
+    title: 'Production lines and heavy site machinery sourced to spec',
+    subtitle:
+      'Operators sourcing toilet roll, plastic, and footwear machines or construction equipment directly from vetted overseas manufacturers.',
+    image: '/images/audiences/industrial.jpg',
+    imageAlt: 'Commercial construction tower cranes against a clear sky representing heavy machinery sourcing',
+    proofBadge: 'Machinery & Site Gear',
+    proofTitle: 'Voltage, output & video QC before sea dispatch',
+    proofMetrics: ['Pre-shipment QC video', 'Port clearing handled'],
     points: [
-      'Match voltage, output capacity, and spare-part kits before ordering from international suppliers',
-      'Receive pre-shipment photo and video machine checks before sea freight dispatch',
-      'Quote heavy freight, port clearing, and Nigerian delivery transparently under one order',
+      'Confirm power ratings, output capacity, and spare-part kits before ordering',
+      'Review dated inspection photos and power-on videos right inside Order Chat',
+      'Quote heavy sea freight, Nigerian port clearing, and door delivery under one order',
     ],
+    ctaLabel: 'Start a machinery request',
     inquiryPreset: 'Heavy-Duty Machines',
   },
   {
     id: 'dealers',
+    num: '02',
     tabLabel: 'Gadget, Auto & Solar Dealers',
-    title: 'Gadget stores, auto parts dealers, and solar installers',
-    subtitle: 'High-turnover wholesalers and retail outlets restocking phones accessories, car spare parts, panels, inverters, and batteries.',
+    eyebrow: 'For Dealers & Installers',
+    title: 'Fast restocking for gadget stores, auto parts, and solar installers',
+    subtitle:
+      'High-turnover wholesalers replenishing electronics accessories, car spare parts, panels, inverters, and lithium battery banks.',
+    image: '/images/audiences/dealers.jpg',
+    imageAlt: 'Wholesale distribution warehouse aisles stocked with wrapped export pallets and cartons',
+    proofBadge: 'Wholesale Restock',
+    proofTitle: 'Upload Excel/CSV lists & compare air vs sea quotes',
+    proofMetrics: ['Bulk .xlsx / .csv lists', 'Saved repeat specs'],
     points: [
       'Match exact OEM part numbers, capacities, and retail packaging specs on every batch',
-      'Compare air and sea freight timelines side by side on your written quote',
-      'Keep approved specifications saved for straightforward repeat restocking',
+      'Compare air and sea freight landed costs side by side on one written quote',
+      'Track verified budget savings and reorder saved specs in minutes',
     ],
+    ctaLabel: 'Start a dealer request',
     inquiryPreset: 'Car Spare Parts & Gadgets',
   },
   {
     id: 'retail',
-    tabLabel: 'Retail, Fashion & Hospitality',
-    title: 'Household stores, fashion labels, hotels, and food brands',
-    subtitle: 'Businesses sourcing cookware, home organisers, bulk apparel, hotel supplies, and custom packaging.',
+    num: '03',
+    tabLabel: 'Retail, FMCG & Hospitality',
+    eyebrow: 'For Retail, FMCG & Hospitality',
+    title: 'Supermarkets, fashion labels, hotels, and consumer brands',
+    subtitle:
+      'Businesses sourcing Fast-Moving Consumer Goods (FMCG), cookware, bulk apparel, hotel supplies, and custom-branded packaging.',
+    image: '/images/audiences/retail.jpg',
+    imageAlt: 'Curated modern retail boutique display showcasing commercial fashion and retail stock',
+    proofBadge: 'FMCG & Retail Stock',
+    proofTitle: 'Sample sign-off & multi-SKU carton consolidation',
+    proofMetrics: ['Sample approval step', 'Origin hub consolidation'],
     points: [
-      'Review sample photos or physical samples before bulk production runs proceed',
-      'Consolidate tableware, packaging, household stock, or apparel under one written quote',
-      'Every fixed and estimated cost line is clearly marked before you pay',
+      'Approve sample photos or physical samples before bulk branded production runs',
+      'Consolidate FMCG cartons, tableware, apparel, or packaging under one shipment',
+      'Every fixed and estimated cost line is clearly tagged before you commit',
     ],
-    inquiryPreset: 'Household, Fashion & Hospitality',
+    ctaLabel: 'Start a wholesale request',
+    inquiryPreset: 'Fast-Moving Consumer Goods (FMCG)',
   },
   {
     id: 'corporate',
+    num: '04',
     tabLabel: 'Corporate & Personal Sourcing',
-    title: 'Corporate teams and individual sourcing requests',
-    subtitle: 'Organisations, offices, and individuals placing direct international orders without paperwork bottlenecks.',
+    eyebrow: 'For Organisations & Individuals',
+    title: 'Direct corporate procurement and individual orders without friction',
+    subtitle:
+      'Offices, corporate teams, and individual buyers placing international orders with clean invoicing and Nigerian bank transfer payments.',
+    image: '/images/audiences/corporate.jpg',
+    imageAlt: 'Corporate procurement team reviewing specifications and spreadsheets together on laptops',
+    proofBadge: 'Business & Personal',
+    proofTitle: 'Official server PDFs & zero onboarding delay',
+    proofMetrics: ['Official PDF invoices', 'CAC / TIN optional'],
     points: [
-      'Individuals and businesses can submit sourcing requests immediately with zero onboarding friction',
-      'Add CAC and TIN details only when your company needs formal tax invoices or credit',
-      'Pay by Nigerian bank transfer against official invoices once you approve your quote',
+      'Individuals and businesses can submit requests immediately with zero paperwork barrier',
+      'Add CAC and TIN details only when your organisation needs formal tax invoices',
+      'Pay by Nigerian bank transfer against official invoices once you accept your quote',
     ],
+    ctaLabel: 'Start a request',
     inquiryPreset: 'Corporate or Personal Sourcing',
   },
 ];
 
 export const WhoWeServe: React.FC<WhoWeServeProps> = ({ onStartRequest }) => {
-  const [activeIdx, setActiveIdx] = useState(0);
-  const current = AUDIENCES[activeIdx];
+  const {
+    sectionRef,
+    activeIndex,
+    selectIndex,
+    pause,
+    isAutoplaying,
+    pauseMotion,
+    containerHandlers,
+  } = useAutoplayTabs({
+    count: AUDIENCES.length,
+    intervalMs: AUDIENCE_INTERVAL_MS,
+  });
+
+  const current = AUDIENCES[activeIndex];
 
   return (
-    <section id="who-we-serve" className="py-16 md:py-24 bg-surface-soft border-b border-line">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl mx-auto text-center space-y-3 mb-10">
-          <h2 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">
+    <section
+      id="who-we-serve"
+      ref={sectionRef}
+      {...containerHandlers}
+      className={`py-10 md:py-14 bg-surface-soft border-b border-line overflow-hidden ${
+        pauseMotion ? 'bs-paused' : ''
+      }`}
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Compact Header */}
+        <div className="max-w-3xl mx-auto text-center space-y-2">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-ink tracking-tight">
             Who we serve
           </h2>
-          <p className="text-base sm:text-lg text-ink-muted">
-            One structured sourcing workflow for factories, dealers, retailers, organisations, and individuals across Nigeria.
+          <p className="text-sm sm:text-base text-ink-muted">
+            One structured sourcing workflow for factories, dealers, supermarkets, retailers, corporate teams, and individuals across Nigeria.
           </p>
         </div>
 
+        {/* Interactive 4-Segment Control Bar */}
         <div
           role="tablist"
           aria-label="Customer groups"
-          className="grid grid-cols-2 lg:flex lg:flex-wrap items-center justify-center gap-2 mb-8"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2"
         >
           {AUDIENCES.map((group, idx) => {
-            const isSelected = activeIdx === idx;
+            const isSelected = activeIndex === idx;
             return (
               <button
                 key={group.id}
@@ -98,59 +165,143 @@ export const WhoWeServe: React.FC<WhoWeServeProps> = ({ onStartRequest }) => {
                 id={`audience-tab-${group.id}`}
                 aria-selected={isSelected}
                 aria-controls={`audience-panel-${group.id}`}
-                onClick={() => setActiveIdx(idx)}
-                className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors ${
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectIndex(idx);
+                }}
+                className={`relative overflow-hidden min-h-[44px] px-3.5 py-2.5 rounded-xl text-left border transition-colors ${
                   isSelected
-                    ? 'bg-brand text-brand-ink border-brand'
+                    ? 'bg-brand text-brand-ink border-brand shadow-sm'
                     : 'bg-surface hover:bg-surface-subtle text-ink border-line'
                 }`}
               >
-                {group.tabLabel}
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-mono text-[11px] font-bold flex-shrink-0 ${
+                      isSelected ? 'text-[#31FFFF]' : 'text-ink-muted'
+                    }`}
+                  >
+                    {group.num}
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold truncate">{group.tabLabel}</span>
+                </div>
+                {isSelected && (
+                  <span
+                    key={`aud-prog-${activeIndex}-${isAutoplaying ? 'auto' : 'static'}`}
+                    style={
+                      isAutoplaying
+                        ? ({ '--bs-tab-ms': `${AUDIENCE_INTERVAL_MS}ms` } as React.CSSProperties)
+                        : undefined
+                    }
+                    className={`${
+                      isAutoplaying ? 'bs-anim-progress' : ''
+                    } absolute bottom-0 left-0 right-0 h-[3px] bg-[#31FFFF]`}
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
+        {/* Dynamic Persona Stage (fits cleanly in one laptop/tablet viewport) */}
         <div
           role="tabpanel"
           id={`audience-panel-${current.id}`}
           aria-labelledby={`audience-tab-${current.id}`}
-          className="bg-surface rounded-xl border border-line p-5 sm:p-8 lg:p-10"
+          className="bg-surface rounded-2xl border border-line overflow-hidden shadow-sm"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-5 bg-surface-soft rounded-xl border border-line p-5 space-y-2">
-              <AudienceScene scene={current.id} />
-              <p className="text-xs text-ink-muted text-center">Illustration only.</p>
+          <div
+            key={current.id}
+            className="bs-anim-panel grid grid-cols-1 md:grid-cols-12 items-stretch"
+          >
+            {/* Left: Real Editorial Photograph + Anchored Workflow Proof Overlay */}
+            <div className="md:col-span-5 lg:col-span-6 relative min-h-[260px] md:min-h-[360px] overflow-hidden bg-inverse-bg">
+              <img
+                src={current.image}
+                alt={current.imageAlt}
+                width={960}
+                height={640}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover bs-anim-hero-pan"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-[#111116]/90 via-[#111116]/25 to-transparent"
+              />
+
+              {/* Anchored Persona Workflow Proof Card */}
+              <div className="absolute bottom-3.5 left-3.5 right-3.5 rounded-xl bg-surface border border-line-strong p-3.5 shadow-xl shadow-black/25 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+                    {current.proofBadge}
+                  </span>
+                  <span className="font-mono text-[10px] text-ink-muted">
+                    {current.num} / 04
+                  </span>
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-ink">
+                  {current.proofTitle}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {current.proofMetrics.map((metric) => (
+                    <span
+                      key={metric}
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface-soft border border-line text-ink"
+                    >
+                      {metric}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div className="lg:col-span-7 space-y-4">
-              <h3 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-                {current.title}
-              </h3>
-              <p className="text-sm sm:text-base text-ink-muted leading-relaxed">
-                {current.subtitle}
-              </p>
+            {/* Right: Tailored Value Proposition & Direct Segment Action */}
+            <div className="md:col-span-7 lg:col-span-6 p-5 sm:p-7 lg:p-8 flex flex-col justify-between gap-5">
+              <div className="space-y-3.5">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
+                  {current.eyebrow}
+                </div>
+                <h3 className="text-xl sm:text-2xl font-bold text-ink tracking-tight leading-snug">
+                  {current.title}
+                </h3>
+                <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
+                  {current.subtitle}
+                </p>
 
-              <ul className="space-y-3 pt-1">
-                {current.points.map((pt) => (
-                  <li key={pt} className="flex items-start gap-3">
-                    <span className="w-5 h-5 rounded-xl bg-tint border border-line flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                    </span>
-                    <span className="text-sm text-ink font-medium">{pt}</span>
-                  </li>
-                ))}
-              </ul>
+                <ul className="divide-y divide-line border-t border-b border-line pt-1">
+                  {current.points.map((pt) => (
+                    <li
+                      key={pt}
+                      className="py-2.5 flex items-start gap-2.5 text-xs sm:text-sm text-ink font-medium"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0 mt-1.5"
+                      />
+                      <span className="leading-snug">{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
               {onStartRequest && (
-                <div className="pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <Button
                     variant="primary"
-                    onClick={() => onStartRequest(current.inquiryPreset)}
+                    className="min-h-[44px]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      pause();
+                      onStartRequest(current.inquiryPreset);
+                    }}
                   >
-                    <span>Start a request</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>{current.ctaLabel}</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </Button>
+                  <span className="text-[11px] text-ink-muted">
+                    Click any segment to pause or resume
+                  </span>
                 </div>
               )}
             </div>
