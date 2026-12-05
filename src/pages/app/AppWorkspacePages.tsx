@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
   Download,
   ExternalLink,
   Eye,
@@ -15,6 +16,7 @@ import {
   FileText,
   Loader2,
   Lock,
+  MessageSquare,
   Package,
   Plus,
   User,
@@ -23,6 +25,8 @@ import { RequestsPage, ProcurementRequest } from '../../components/portal/Reques
 import { RequestDetailPage, RequestDetailData } from '../../components/portal/RequestDetailPage.tsx';
 import { RequestFormWizard } from '../../components/portal/NewRequestModal.tsx';
 import { OrderPaymentPanel } from '../../components/portal/OrderPaymentPanel.tsx';
+import { OrderTimelinePanel } from '../../components/portal/OrderTimelinePanel.tsx';
+import { OrderChatPanel } from '../../components/portal/OrderChatPanel.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlock.tsx';
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
@@ -47,8 +51,10 @@ import { INVOICE_STATUS_META, PAYMENT_STATUS_META } from '../../lib/paymentValid
 import type {
   AccountType,
   AttachmentRow,
+  EvidenceRow,
   InvoiceRow,
   KybStatus,
+  MessageRow,
   NotificationRow,
   OrderMilestoneRow,
   OrderRow,
@@ -59,6 +65,7 @@ import type {
   ReceiptRow,
   RequestItemRow,
   RequestRow,
+  SampleApprovalRow,
 } from '../../lib/database.types.ts';
 
 function kybBadgeProps(status: KybStatus | undefined): {
@@ -599,6 +606,7 @@ export const OrdersPage: React.FC = () => {
 
 export const OrderDetailPage: React.FC = () => {
   const { reference } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -620,6 +628,8 @@ export const OrderDetailPage: React.FC = () => {
 
       const [
         { data: milestones },
+        { data: evidence },
+        { data: sampleApprovals },
         { data: invoices },
         { data: payments },
         { data: receipts },
@@ -629,6 +639,16 @@ export const OrderDetailPage: React.FC = () => {
           .select('*')
           .eq('order_id', orderRow.id)
           .order('occurred_at', { ascending: true }),
+        supabase
+          .from('evidence')
+          .select('*')
+          .eq('order_id', orderRow.id)
+          .order('captured_at', { ascending: false }),
+        supabase
+          .from('sample_approvals')
+          .select('*')
+          .eq('order_id', orderRow.id)
+          .order('round_number', { ascending: false }),
         supabase
           .from('invoices')
           .select('*')
@@ -651,12 +671,67 @@ export const OrderDetailPage: React.FC = () => {
       return {
         order: orderRow as OrderRow,
         milestones: (milestones as OrderMilestoneRow[]) ?? [],
+        evidence: (evidence as EvidenceRow[]) ?? [],
+        sampleApprovals: (sampleApprovals as SampleApprovalRow[]) ?? [],
         invoice: ((invoices as InvoiceRow[]) ?? [])[0] ?? null,
         payments: (payments as PaymentRow[]) ?? [],
         receipts: (receipts as ReceiptRow[]) ?? [],
       };
     },
   });
+
+  const liveOrderId = orderQuery.data?.order.id;
+
+  useEffect(() => {
+    if (!liveOrderId || !user?.id) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const invalidate = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['customer-order-detail', user.id, reference],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['customer-orders', user.id] });
+    };
+
+    const channel = supabase
+      .channel(`customer-order-live-${liveOrderId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders', filter: `id=eq.${liveOrderId}` },
+        invalidate
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'order_milestones',
+          filter: `order_id=eq.${liveOrderId}`,
+        },
+        invalidate
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'evidence', filter: `order_id=eq.${liveOrderId}` },
+        invalidate
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'sample_approvals',
+          filter: `order_id=eq.${liveOrderId}`,
+        },
+        invalidate
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [liveOrderId, user?.id, reference, queryClient]);
 
   if (orderQuery.isLoading) {
     return <LoadingState label={`Loading order ${reference || ''}...`} />;
@@ -688,7 +763,8 @@ export const OrderDetailPage: React.FC = () => {
     );
   }
 
-  const { order, milestones, invoice, payments, receipts } = orderQuery.data;
+  const { order, milestones, evidence, sampleApprovals, invoice, payments, receipts } =
+    orderQuery.data;
   const meta = ORDER_STATUS_META[order.status];
 
   const handleRefreshOrder = async () => {
@@ -697,9 +773,11 @@ export const OrderDetailPage: React.FC = () => {
         queryKey: ['customer-order-detail', user?.id, reference],
       }),
       queryClient.invalidateQueries({ queryKey: ['customer-orders', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-requests', user?.id] }),
       queryClient.invalidateQueries({ queryKey: ['customer-payments-hub', user?.id] }),
       queryClient.invalidateQueries({ queryKey: ['customer-dashboard-summary', user?.id] }),
       queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-notifications-unread', user?.id] }),
     ]);
   };
 
@@ -729,6 +807,16 @@ export const OrderDetailPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Live Visual Timeline, Sample Approval, Dated Evidence & One-Tap Reorder */}
+      <OrderTimelinePanel
+        order={order}
+        milestones={milestones}
+        evidence={evidence}
+        sampleApprovals={sampleApprovals}
+        onOrderMutated={handleRefreshOrder}
+        onReorderCreated={(newRef) => navigate(`/app/requests/${encodeURIComponent(newRef)}`)}
+      />
+
       {/* Live Official Invoice, Bank Transfer Proof Upload, and Official Receipts */}
       <OrderPaymentPanel
         order={order}
@@ -736,6 +824,16 @@ export const OrderDetailPage: React.FC = () => {
         payments={payments}
         receipts={receipts}
         onPaymentSubmitted={handleRefreshOrder}
+      />
+
+      {/* Realtime Order Conversation */}
+      <OrderChatPanel
+        orderId={order.id}
+        threadReference={order.reference}
+        ownerUserId={order.user_id}
+        organizationId={order.organization_id}
+        isStaffView={false}
+        heading="Order messages"
       />
 
       {/* Frozen Accepted Quote Snapshot */}
@@ -771,31 +869,6 @@ export const OrderDetailPage: React.FC = () => {
             );
           })}
         </div>
-      </div>
-
-      {/* Recorded Milestones */}
-      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
-        <h2 className="text-base font-bold text-ink">Order timeline</h2>
-        {milestones.length === 0 ? (
-          <p className="text-sm text-ink-muted">No milestones recorded yet.</p>
-        ) : (
-          <ol className="space-y-3">
-            {milestones.map((m) => (
-              <li
-                key={m.id}
-                className="p-3.5 rounded-xl bg-surface-soft border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="text-sm font-bold text-ink">{m.title}</div>
-                  {m.summary && <p className="text-xs text-ink-muted mt-0.5">{m.summary}</p>}
-                </div>
-                <span className="text-xs text-ink-muted flex-shrink-0">
-                  {formatDateTime(m.occurred_at)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
       </div>
     </div>
   );
@@ -1128,19 +1201,220 @@ export const PaymentsPage: React.FC = () => {
   );
 };
 
+interface InboxThread {
+  key: string;
+  kind: 'order' | 'request';
+  id: string;
+  reference: string;
+  title: string;
+  subtitle: string;
+  ownerUserId: string;
+  organizationId: string | null;
+  detailPath: string;
+  lastActivityAt: string;
+  lastPreview: string | null;
+  messageCount: number;
+}
+
 export const MessagesPage: React.FC = () => {
+  const { user } = useAuth();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
+  const inboxQuery = useQuery<InboxThread[]>({
+    queryKey: ['customer-messages-inbox', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+
+      const [
+        { data: orders, error: ordErr },
+        { data: requests, error: reqErr },
+        { data: messages, error: msgErr },
+      ] = await Promise.all([
+        supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(50),
+        supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(50),
+        supabase.from('messages').select('*').order('created_at', { ascending: false }).limit(300),
+      ]);
+
+      if (ordErr) throw new Error(ordErr.message);
+      if (reqErr) throw new Error(reqErr.message);
+      if (msgErr) throw new Error(msgErr.message);
+
+      const latestByOrder = new Map<string, { last: MessageRow; count: number }>();
+      const latestByRequest = new Map<string, { last: MessageRow; count: number }>();
+
+      for (const m of (messages as MessageRow[]) ?? []) {
+        if (m.order_id) {
+          const existing = latestByOrder.get(m.order_id);
+          if (!existing) {
+            latestByOrder.set(m.order_id, { last: m, count: 1 });
+          } else {
+            existing.count += 1;
+          }
+        } else if (m.request_id) {
+          const existing = latestByRequest.get(m.request_id);
+          if (!existing) {
+            latestByRequest.set(m.request_id, { last: m, count: 1 });
+          } else {
+            existing.count += 1;
+          }
+        }
+      }
+
+      const threads: InboxThread[] = [];
+
+      for (const ord of (orders as OrderRow[]) ?? []) {
+        const stats = latestByOrder.get(ord.id);
+        threads.push({
+          key: `order:${ord.id}`,
+          kind: 'order',
+          id: ord.id,
+          reference: ord.reference,
+          title: `Order ${ord.reference}`,
+          subtitle: `${ORDER_STATUS_META[ord.status].label} | ${ord.delivery_city}`,
+          ownerUserId: ord.user_id,
+          organizationId: ord.organization_id,
+          detailPath: `/app/orders/${encodeURIComponent(ord.reference)}`,
+          lastActivityAt: stats?.last.created_at ?? ord.created_at,
+          lastPreview: stats?.last.body ?? null,
+          messageCount: stats?.count ?? 0,
+        });
+      }
+
+      for (const req of (requests as RequestRow[]) ?? []) {
+        const stats = latestByRequest.get(req.id);
+        threads.push({
+          key: `request:${req.id}`,
+          kind: 'request',
+          id: req.id,
+          reference: req.reference,
+          title: req.title,
+          subtitle: `${REQUEST_STATUS_META[req.status].label} | ${req.delivery_city}`,
+          ownerUserId: req.user_id,
+          organizationId: req.organization_id,
+          detailPath: `/app/requests/${encodeURIComponent(req.reference)}`,
+          lastActivityAt: stats?.last.created_at ?? req.created_at,
+          lastPreview: stats?.last.body ?? null,
+          messageCount: stats?.count ?? 0,
+        });
+      }
+
+      threads.sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt));
+      return threads;
+    },
+  });
+
+  const threads = inboxQuery.data ?? [];
+  const activeThread = threads.find((t) => t.key === selectedKey) ?? threads[0] ?? null;
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Messages</h1>
         <p className="text-sm text-ink-muted mt-1">
-          Direct order conversations with the BesideShop team.
+          Real-time conversations tied directly to your sourcing requests and active orders.
         </p>
       </div>
-      <EmptyState
-        title="No conversations yet"
-        description="Real-time order messaging connects in Phase 9. For current inquiries, write to sales@besideshop.org."
-      />
+
+      {inboxQuery.isLoading ? (
+        <LoadingState label="Loading your conversations..." />
+      ) : inboxQuery.isError ? (
+        <ErrorState
+          title="Unable to load messages"
+          description={
+            inboxQuery.error instanceof Error ? inboxQuery.error.message : 'Please try again.'
+          }
+          onRetry={() => void inboxQuery.refetch()}
+        />
+      ) : threads.length === 0 ? (
+        <EmptyState
+          title="No conversations yet"
+          description="Submit a sourcing request to start a direct conversation thread with our sourcing team."
+          actionNode={
+            <LinkButton to="/app/requests/new" variant="primary">
+              Start a request
+            </LinkButton>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Thread Selector */}
+          <div className="lg:col-span-4 bg-surface rounded-xl border border-line overflow-hidden">
+            <div className="px-4 py-3 border-b border-line text-xs font-bold text-ink-muted">
+              Threads ({threads.length})
+            </div>
+            <div className="divide-y divide-line max-h-[540px] overflow-y-auto">
+              {threads.map((t) => {
+                const isSelected = activeThread?.key === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setSelectedKey(t.key)}
+                    className={`w-full text-left p-4 transition-colors space-y-1 ${
+                      isSelected ? 'bg-tint/50' : 'hover:bg-surface-soft'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
+                        {t.kind === 'order' ? (
+                          <Package className="w-3.5 h-3.5 text-accent" />
+                        ) : (
+                          <ClipboardList className="w-3.5 h-3.5 text-accent" />
+                        )}
+                        <span>{t.reference}</span>
+                      </span>
+                      {t.messageCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-mono text-ink-muted">
+                          <MessageSquare className="w-3 h-3" />
+                          <span>{t.messageCount}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-sm font-bold text-ink truncate">{t.title}</div>
+                    <div className="text-[11px] text-ink-muted truncate">{t.subtitle}</div>
+                    {t.lastPreview && (
+                      <p className="text-xs text-ink-muted line-clamp-1 pt-0.5">{t.lastPreview}</p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Active Conversation */}
+          <div className="lg:col-span-8 space-y-3">
+            {activeThread && (
+              <>
+                <div className="bg-surface rounded-xl border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-bold text-ink">{activeThread.title}</span>
+                    <span className="text-ink-muted"> | {activeThread.subtitle}</span>
+                  </div>
+                  <Link
+                    to={activeThread.detailPath}
+                    className="font-semibold text-accent hover:underline flex-shrink-0"
+                  >
+                    Open full {activeThread.kind}
+                  </Link>
+                </div>
+
+                <OrderChatPanel
+                  key={activeThread.key}
+                  orderId={activeThread.kind === 'order' ? activeThread.id : null}
+                  requestId={activeThread.kind === 'request' ? activeThread.id : null}
+                  threadReference={activeThread.reference}
+                  ownerUserId={activeThread.ownerUserId}
+                  organizationId={activeThread.organizationId}
+                  isStaffView={false}
+                  heading={`Conversation on ${activeThread.reference}`}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -1176,7 +1450,10 @@ export const NotificationsPage: React.FC = () => {
       .from('notifications')
       .update({ read_at: new Date().toISOString() })
       .eq('id', id);
-    await queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['customer-notifications-unread', user?.id] }),
+    ]);
   };
 
   const markAllRead = async () => {
@@ -1190,7 +1467,10 @@ export const NotificationsPage: React.FC = () => {
         .update({ read_at: new Date().toISOString() })
         .eq('user_id', user.id)
         .is('read_at', null);
-      await queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ['customer-notifications-unread', user?.id] }),
+      ]);
     } finally {
       setMarkingAll(false);
     }
