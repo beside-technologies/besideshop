@@ -26,10 +26,35 @@ interface SubmitInquiryBody {
   // Anti-spam fields
   website?: string;
   elapsedMs?: number;
+  turnstileToken?: string;
 }
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_PER_HOUR = 5;
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+async function verifyTurnstileToken(
+  secret: string,
+  token: string,
+  remoteIp: string
+): Promise<boolean> {
+  const form = new URLSearchParams();
+  form.set('secret', secret);
+  form.set('response', token);
+  if (remoteIp && remoteIp !== 'unknown') {
+    form.set('remoteip', remoteIp);
+  }
+
+  const res = await fetch(TURNSTILE_VERIFY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  });
+
+  if (!res.ok) return false;
+  const payload = (await res.json()) as { success?: boolean };
+  return payload.success === true;
+}
 
 async function hashText(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
@@ -78,6 +103,32 @@ Deno.serve(async (req: Request) => {
         JSON.stringify({ ok: false, error: 'Please take a moment to review your inquiry before submitting.' }),
         { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // 1b. Optional Cloudflare Turnstile verification (enforced whenever TURNSTILE_SECRET_KEY is configured)
+    const turnstileSecret = (Deno.env.get('TURNSTILE_SECRET_KEY') ?? '').trim();
+    if (turnstileSecret) {
+      const token = typeof body.turnstileToken === 'string' ? body.turnstileToken.trim() : '';
+      if (!token) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: 'Security verification is required. Please wait a moment and submit again.',
+          }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const verified = await verifyTurnstileToken(turnstileSecret, token, getClientIp(req));
+      if (!verified) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: 'Security verification expired or failed. Please try submitting again.',
+          }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // 2. Field validation

@@ -6,8 +6,10 @@ import { HowItWorks } from '../../components/HowItWorks.tsx';
 import { FeeCalculator } from '../../components/FeeCalculator.tsx';
 import { FaqSection } from '../../components/FaqSection.tsx';
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
+import { TurnstileWidget } from '../../components/ui/TurnstileWidget.tsx';
 import { LEGAL_POLICIES, LegalPolicyKey } from '../../content/legalPolicies.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
+import { isTurnstileEnabled } from '../../lib/turnstile.ts';
 import { publicInquirySchema } from '../../lib/requestValidation.ts';
 
 export const HowItWorksPage: React.FC = () => {
@@ -91,9 +93,12 @@ export const ContactPage: React.FC = () => {
   const [product, setProduct] = useState('');
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const turnstileActive = isTurnstileEnabled();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,6 +128,11 @@ export const ContactPage: React.FC = () => {
       return;
     }
 
+    if (turnstileActive && !turnstileToken) {
+      setErrorMessage('Completing quick security check. Please click Send message again in a moment.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke('submit-inquiry', {
@@ -130,10 +140,12 @@ export const ContactPage: React.FC = () => {
           ...parsed.data,
           website: honeypot,
           elapsedMs: Date.now() - openedAtRef.current,
+          ...(turnstileToken ? { turnstileToken } : {}),
         },
       });
 
       if (error) {
+        setTurnstileResetKey((k) => k + 1);
         const msg =
           typeof data === 'object' && data && 'error' in data && typeof data.error === 'string'
             ? data.error
@@ -158,6 +170,8 @@ export const ContactPage: React.FC = () => {
       setPhone('');
       setProduct('');
       setMessage('');
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Unable to send your message right now.'
@@ -319,6 +333,14 @@ export const ContactPage: React.FC = () => {
                 <div role="alert" className="status-danger rounded-xl border px-4 py-3 text-xs sm:text-sm">
                   {errorMessage}
                 </div>
+              )}
+
+              {turnstileActive && (
+                <TurnstileWidget
+                  action="contact_inquiry"
+                  resetKey={turnstileResetKey}
+                  onTokenChange={setTurnstileToken}
+                />
               )}
 
               <div className="pt-1">

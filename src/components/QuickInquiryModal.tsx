@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { Dialog } from './ui/Dialog.tsx';
 import { Button, LinkButton } from './ui/Button.tsx';
+import { TurnstileWidget } from './ui/TurnstileWidget.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { getSupabaseClient } from '../lib/supabase.ts';
+import { isTurnstileEnabled } from '../lib/turnstile.ts';
 import { SOURCING_COUNTRIES } from '../lib/sourcing.ts';
 import type { SourcingCountry } from '../lib/sourcing.ts';
 import { publicInquirySchema } from '../lib/requestValidation.ts';
@@ -32,6 +34,9 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
   const [preferredCountry, setPreferredCountry] = useState<'' | SourcingCountry>('');
   const [notes, setNotes] = useState('');
   const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileActive = isTurnstileEnabled();
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -43,6 +48,8 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
       setErrorMessage(null);
       setSubmittedRef(null);
       setHoneypot('');
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
       if (defaultCategory) {
         setProductName(defaultCategory);
       }
@@ -89,6 +96,11 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
       return;
     }
 
+    if (turnstileActive && !turnstileToken) {
+      setErrorMessage('Completing quick security check. Please click Submit again in a moment.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke('submit-inquiry', {
@@ -96,10 +108,12 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
           ...parsed.data,
           website: honeypot,
           elapsedMs: Date.now() - openedAtRef.current,
+          ...(turnstileToken ? { turnstileToken } : {}),
         },
       });
 
       if (error) {
+        setTurnstileResetKey((k) => k + 1);
         const msg =
           typeof data === 'object' && data && 'error' in data && typeof data.error === 'string'
             ? data.error
@@ -356,6 +370,14 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
             <div role="alert" className="status-danger rounded-xl border px-3.5 py-2.5 text-xs">
               {errorMessage}
             </div>
+          )}
+
+          {turnstileActive && (
+            <TurnstileWidget
+              action="quick_inquiry"
+              resetKey={turnstileResetKey}
+              onTokenChange={setTurnstileToken}
+            />
           )}
 
           <div className="pt-1 flex flex-col sm:flex-row gap-2.5">

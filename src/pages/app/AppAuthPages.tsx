@@ -20,8 +20,10 @@ import { BrandLogo } from '../../components/ui/BrandLogo.tsx';
 import { ThemeSwitcher } from '../../components/ui/ThemeSwitcher.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { ErrorState } from '../../components/ui/StateBlock.tsx';
+import { TurnstileWidget } from '../../components/ui/TurnstileWidget.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { getSupabaseClient } from '../../lib/supabase.ts';
+import { isTurnstileEnabled } from '../../lib/turnstile.ts';
 import {
   OTP_CODE_LENGTH,
   OTP_RESEND_COOLDOWN_SECONDS,
@@ -113,8 +115,11 @@ export const SignInPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [website, setWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const turnstileActive = isTurnstileEnabled();
 
   if (!isLoading && user) {
     const target = resolvePostAuthDestination(state?.from, needsOnboarding, isStaff);
@@ -143,16 +148,23 @@ export const SignInPage: React.FC = () => {
       return;
     }
 
+    if (turnstileActive && !turnstileToken) {
+      setErrorMessage('Completing quick security check. Please click again in a moment.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: parsed.data.email,
         options: {
           shouldCreateUser: true,
+          ...(turnstileToken ? { captchaToken: turnstileToken } : {}),
         },
       });
 
       if (error) {
+        setTurnstileResetKey((k) => k + 1);
         setErrorMessage(formatAuthError(error));
         return;
       }
@@ -188,14 +200,21 @@ export const SignInPage: React.FC = () => {
       return;
     }
 
+    if (turnstileActive && !turnstileToken) {
+      setErrorMessage('Completing quick security check. Please click again in a moment.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
+        options: turnstileToken ? { captchaToken: turnstileToken } : undefined,
       });
 
       if (error) {
+        setTurnstileResetKey((k) => k + 1);
         setErrorMessage(formatAuthError(error));
         return;
       }
@@ -212,6 +231,8 @@ export const SignInPage: React.FC = () => {
   const switchMode = (nextMode: SignInMode) => {
     setMode(nextMode);
     setErrorMessage(null);
+    setTurnstileToken(null);
+    setTurnstileResetKey((k) => k + 1);
   };
 
   return (
@@ -314,6 +335,14 @@ export const SignInPage: React.FC = () => {
                 </div>
               )}
 
+              {turnstileActive && (
+                <TurnstileWidget
+                  action="sign_in_otp"
+                  resetKey={turnstileResetKey}
+                  onTokenChange={setTurnstileToken}
+                />
+              )}
+
               <Button type="submit" variant="primary" disabled={submitting} className="w-full">
                 {submitting ? (
                   <>
@@ -407,6 +436,14 @@ export const SignInPage: React.FC = () => {
                 </div>
               )}
 
+              {turnstileActive && (
+                <TurnstileWidget
+                  action="sign_in_password"
+                  resetKey={turnstileResetKey}
+                  onTokenChange={setTurnstileToken}
+                />
+              )}
+
               <Button type="submit" variant="primary" disabled={submitting} className="w-full">
                 {submitting ? (
                   <>
@@ -448,8 +485,11 @@ export const VerifyCodePage: React.FC = () => {
   const [token, setToken] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  const [resendCaptchaToken, setResendCaptchaToken] = useState<string | null>(null);
+  const [resendCaptchaResetKey, setResendCaptchaResetKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const turnstileActive = isTurnstileEnabled();
   const [cooldownSeconds, setCooldownSeconds] = useState(() =>
     getCooldownRemainingSeconds(readOtpCooldownUntil())
   );
@@ -524,14 +564,22 @@ export const VerifyCodePage: React.FC = () => {
       return;
     }
 
+    if (turnstileActive && !resendCaptchaToken) {
+      setErrorMessage('Completing quick security check. Please click Resend code again in a moment.');
+      return;
+    }
+
     setResending(true);
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: parsed.data.email,
         options: {
           shouldCreateUser: true,
+          ...(resendCaptchaToken ? { captchaToken: resendCaptchaToken } : {}),
         },
       });
+
+      setResendCaptchaResetKey((k) => k + 1);
 
       if (error) {
         setErrorMessage(formatAuthError(error));
@@ -665,6 +713,14 @@ export const VerifyCodePage: React.FC = () => {
                   : 'Resend code'}
             </button>
           </div>
+
+          {turnstileActive && (
+            <TurnstileWidget
+              action="otp_resend"
+              resetKey={resendCaptchaResetKey}
+              onTokenChange={setResendCaptchaToken}
+            />
+          )}
         </form>
       )}
     </AuthShell>

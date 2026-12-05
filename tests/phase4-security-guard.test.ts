@@ -7,6 +7,7 @@ const ROOT = process.cwd();
 const ALLOWED_VITE_ENV_VARS = new Set([
   'VITE_SUPABASE_URL',
   'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_TURNSTILE_SITE_KEY',
 ]);
 
 function walkFiles(dir: string, exts?: RegExp): string[] {
@@ -24,7 +25,7 @@ function walkFiles(dir: string, exts?: RegExp): string[] {
 }
 
 describe('Phase 4 frontend secret-leak & .env exposure guard', () => {
-  it('allows ONLY VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in src/ and index.html', () => {
+  it('allows ONLY public Supabase and Turnstile site-key VITE_* env vars in src/ and index.html', () => {
     const files = [
       path.join(ROOT, 'index.html'),
       ...walkFiles(path.join(ROOT, 'src'), /\.(ts|tsx|js|jsx)$/),
@@ -49,6 +50,7 @@ describe('Phase 4 frontend secret-leak & .env exposure guard', () => {
       { name: 'Supabase secret key', regex: /\bsb_secret_[A-Za-z0-9_-]{8,}/ },
       { name: 'Supabase service_role env var', regex: /\bSUPABASE_SERVICE_ROLE_KEY\b/ },
       { name: 'Cloudinary API secret', regex: /\bCLOUDINARY_API_SECRET\b/ },
+      { name: 'Turnstile secret key env var', regex: /\bTURNSTILE_SECRET_KEY\b/ },
       { name: 'Cloudinary credentials URI', regex: /cloudinary:\/\/[^:\s]+:[^@\s]+@/i },
       { name: 'Resend API key', regex: /\bre_[A-Za-z0-9]{20,}\b/ },
       { name: 'Live secret key (sk_live_)', regex: /\bsk_live_[A-Za-z0-9]{12,}/ },
