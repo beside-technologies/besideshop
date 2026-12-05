@@ -11,6 +11,8 @@ export type KybStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 
 export type RequestStatus = 'submitted' | 'sourcing' | 'quoted' | 'accepted' | 'closed';
 
+export type PublicInquiryStatus = 'new' | 'contacted' | 'converted' | 'closed';
+
 export type QuoteStatus =
   | 'draft'
   | 'sent'
@@ -138,6 +140,86 @@ export interface RequestRow {
   status: RequestStatus;
   assigned_staff_id: string | null;
   source: 'portal' | 'public_inquiry';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RequestItemRow {
+  id: string;
+  request_id: string;
+  item_name: string;
+  quantity: number;
+  unit: string;
+  specifications: Record<string, unknown>;
+  target_unit_price_minor: number | null;
+  currency: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AttachmentRow {
+  id: string;
+  owner_user_id: string;
+  organization_id: string | null;
+  request_id: string | null;
+  order_id: string | null;
+  message_id: string | null;
+  purpose: 'request_reference' | 'artwork' | 'spec_sheet' | 'chat' | 'other';
+  storage_provider: 'cloudinary';
+  cloudinary_public_id: string;
+  cloudinary_resource_type: CloudinaryResourceType;
+  cloudinary_delivery_type: 'authenticated';
+  original_filename: string;
+  mime_type: string;
+  byte_size: number;
+  uploaded_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicInquiryRow {
+  id: string;
+  reference: string;
+  source: 'quick_modal' | 'contact_page';
+  full_name: string;
+  email: string;
+  phone: string | null;
+  category: string;
+  product_name: string;
+  quantity_text: string;
+  delivery_city: string;
+  preferred_country: string | null;
+  notes: string;
+  status: PublicInquiryStatus;
+  assigned_staff_id: string | null;
+  internal_notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupplierRow {
+  id: string;
+  name: string;
+  country: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  categories: string[];
+  internal_notes: string;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  user_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link_path: string | null;
+  read_at: string | null;
   created_at: string;
   updated_at: string;
 }

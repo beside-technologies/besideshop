@@ -32,6 +32,7 @@ import {
 } from './pages/app/AppWorkspacePages.tsx';
 import {
   AdminQueuePage,
+  AdminRequestDetailPage,
   AdminOrdersPage,
   AdminPaymentsPage,
   AdminVerificationsPage,
@@ -115,6 +116,7 @@ export default function App() {
                 }
               >
                 <Route index element={<AdminQueuePage />} />
+                <Route path="requests/:reference" element={<AdminRequestDetailPage />} />
                 <Route path="orders" element={<AdminOrdersPage />} />
                 <Route path="payments" element={<AdminPaymentsPage />} />
                 <Route path="verifications" element={<AdminVerificationsPage />} />

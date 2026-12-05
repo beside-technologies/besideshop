@@ -29,7 +29,7 @@ export interface StaffRoleDefinition {
   permissions: readonly AdminPermission[];
 }
 
-// Mirrors Postgres RLS and SECURITY DEFINER RBAC checks in migrations 0002 & 0004 1:1.
+// Mirrors Postgres RLS and SECURITY DEFINER RBAC checks in migrations 0002, 0004 & Phase 6 1:1.
 export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   owner: {
     role: 'owner',
@@ -173,7 +173,16 @@ export function canAccessAdminRoute(
   role: StaffRole | null | undefined,
   routePath: string
 ): boolean {
-  const required = ADMIN_ROUTE_PERMISSIONS[routePath];
-  if (!required) return false;
-  return hasAdminPermission(role, required);
+  const normalized = routePath.length > 1 ? routePath.replace(/\/+$/, '') : routePath;
+  const exact = ADMIN_ROUTE_PERMISSIONS[normalized];
+  if (exact) {
+    return hasAdminPermission(role, exact);
+  }
+  if (normalized.startsWith('/admin/requests/')) {
+    return hasAdminPermission(role, 'requests:read');
+  }
+  if (normalized.startsWith('/admin/orders/')) {
+    return hasAdminPermission(role, 'orders:read');
+  }
+  return false;
 }

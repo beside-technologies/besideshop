@@ -1,16 +1,75 @@
-import React from 'react';
-import { ArrowLeft, FileText, MessageSquare } from 'lucide-react';
-import { ProcurementRequest } from './RequestsPage.tsx';
+import React, { useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  FileText,
+  Loader2,
+  MapPin,
+  MessageSquare,
+  Upload,
+} from 'lucide-react';
 import { Button } from '../ui/Button.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
+import {
+  REQUEST_STATUS_META,
+  formatFileSize,
+  formatMinorMoney,
+  formatSpecLabel,
+} from '../../lib/requestValidation.ts';
+import {
+  getSignedDownloadUrl,
+  uploadPrivateAsset,
+  validateClientFile,
+} from '../../lib/storage.ts';
+import { getSupabaseClient } from '../../lib/supabase.ts';
+import type {
+  AttachmentRow,
+  RequestItemRow,
+  RequestRow,
+} from '../../lib/database.types.ts';
 
-interface RequestDetailPageProps {
-  request: ProcurementRequest | null;
-  onBack: () => void;
+export interface RequestDetailData {
+  request: RequestRow;
+  items: RequestItemRow[];
+  attachments: AttachmentRow[];
 }
 
-export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({ request, onBack }) => {
-  if (!request) {
+interface RequestDetailPageProps {
+  detail: RequestDetailData | null;
+  currentUserId?: string;
+  organizationId?: string | null;
+  onBack: () => void;
+  onAttachmentUploaded?: () => Promise<void> | void;
+}
+
+function formatDateTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-NG', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
+  detail,
+  currentUserId,
+  organizationId = null,
+  onBack,
+  onAttachmentUploaded,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+
+  if (!detail) {
     return (
       <div className="max-w-2xl mx-auto bg-surface rounded-xl border border-line p-8 text-center space-y-4">
         <h1 className="text-xl font-bold text-ink">Request not found</h1>
@@ -27,6 +86,94 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({ request, o
     );
   }
 
+  const { request, items, attachments } = detail;
+  const statusMeta = REQUEST_STATUS_META[request.status];
+  const primaryItem = items[0];
+  const specEntries = Object.entries(primaryItem?.specifications ?? {}).filter(
+    ([, val]) => val !== null && val !== '' && val !== false
+  );
+  const canAttachMore =
+    Boolean(currentUserId) && (request.status === 'submitted' || request.status === 'sourcing');
+
+  const handleOpenAttachment = async (attachment: AttachmentRow, asAttachment: boolean) => {
+    setDownloadError(null);
+    setDownloadingId(attachment.id);
+    try {
+      const { url } = await getSignedDownloadUrl({
+        table: 'attachments',
+        recordId: attachment.id,
+        asAttachment,
+      });
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error ? err.message : 'Unable to generate a temporary file link.'
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleAddAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!file || !currentUserId) return;
+
+    setUploadError(null);
+    setUploadSuccess(null);
+
+    try {
+      validateClientFile(file, 'request_reference');
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Unsupported file.');
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setUploadError('Backend storage is not connected.');
+      return;
+    }
+
+    setUploading(true);
+    setUploadPercent(5);
+    try {
+      const uploaded = await uploadPrivateAsset({
+        file,
+        purpose: 'request_reference',
+        recordId: request.id,
+        onProgress: (percent) => setUploadPercent(percent),
+      });
+
+      const { error: insertErr } = await supabase.from('attachments').insert({
+        owner_user_id: currentUserId,
+        organization_id: organizationId,
+        request_id: request.id,
+        purpose: 'request_reference',
+        storage_provider: uploaded.storageProvider,
+        cloudinary_public_id: uploaded.cloudinaryPublicId,
+        cloudinary_resource_type: uploaded.cloudinaryResourceType,
+        cloudinary_delivery_type: uploaded.cloudinaryDeliveryType,
+        original_filename: uploaded.originalFilename,
+        mime_type: uploaded.mimeType,
+        byte_size: uploaded.byteSize,
+        uploaded_by: currentUserId,
+      });
+
+      if (insertErr) {
+        throw new Error(insertErr.message);
+      }
+
+      setUploadSuccess(`Attached ${file.name} securely.`);
+      await onAttachmentUploaded?.();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'File upload failed.');
+    } finally {
+      setUploading(false);
+      setUploadPercent(0);
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div>
@@ -39,41 +186,247 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({ request, o
           <span>Back to requests</span>
         </button>
 
-        <div className="bg-surface rounded-xl border border-line p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="font-mono text-xs font-bold text-ink-muted">{request.reference}</span>
+        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs font-bold text-ink">{request.reference}</span>
+              <span className="text-xs text-ink-muted">| {request.category}</span>
+            </div>
             <h1 className="text-2xl font-bold text-ink tracking-tight">{request.title}</h1>
-            <p className="text-sm text-ink-muted">
-              Quantity: <strong className="text-ink">{request.quantityLabel}</strong> | Delivery: {request.destination}
+            <p className="text-xs sm:text-sm text-ink-muted">
+              Submitted {formatDateTime(request.created_at)}
+              {request.target_date ? ` | Needed by ${request.target_date}` : ''}
             </p>
           </div>
-          <StatusBadge tone="neutral" label={`Status: ${request.status}`} />
+          <StatusBadge tone={statusMeta.tone} label={statusMeta.label} />
         </div>
       </div>
 
-      <div className="bg-surface rounded-xl border border-line p-6 space-y-3">
-        <h2 className="text-base font-bold text-ink">Quotation</h2>
-        <p className="text-sm text-ink-muted">
-          No written quotation has been issued by BesideShop for this request yet. When a quote is ready, fixed and estimated line items will appear here from the server. Payment instructions are issued only on an official order invoice after quote acceptance.
+      {/* Item & Delivery Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
+          <h2 className="text-base font-bold text-ink">Product specifications</h2>
+
+          {items.map((item) => (
+            <div key={item.id} className="space-y-2.5 text-sm">
+              <div className="flex justify-between gap-4 pb-2 border-b border-line">
+                <span className="text-ink-muted">Quantity</span>
+                <span className="font-bold text-ink">
+                  {item.quantity.toLocaleString('en-US')} {item.unit}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4 pb-2 border-b border-line">
+                <span className="text-ink-muted">Preferred quote currency</span>
+                <span className="font-bold text-ink font-mono">{item.currency}</span>
+              </div>
+              {item.target_unit_price_minor !== null && (
+                <div className="flex justify-between gap-4 pb-2 border-b border-line">
+                  <span className="text-ink-muted">Target unit budget</span>
+                  <span className="font-bold text-ink font-mono">
+                    {formatMinorMoney(item.target_unit_price_minor, item.currency)}
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {specEntries.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                Category details
+              </div>
+              <dl className="space-y-1.5 text-xs sm:text-sm">
+                {specEntries.map(([key, val]) => (
+                  <div key={key} className="flex justify-between gap-3">
+                    <dt className="text-ink-muted">{formatSpecLabel(key)}</dt>
+                    <dd className="font-semibold text-ink text-right">
+                      {val === true ? 'Yes' : String(val)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
+          {request.description && (
+            <div className="pt-2 border-t border-line space-y-1">
+              <div className="text-xs font-bold text-ink-muted">Additional notes</div>
+              <p className="text-sm text-ink whitespace-pre-wrap leading-relaxed">
+                {request.description}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-accent" />
+            <h2 className="text-base font-bold text-ink">Delivery details</h2>
+          </div>
+
+          <div className="space-y-2.5 text-sm">
+            <div className="flex justify-between gap-4 pb-2 border-b border-line">
+              <span className="text-ink-muted">Delivery city</span>
+              <span className="font-bold text-ink text-right">{request.delivery_city}</span>
+            </div>
+            <div className="flex justify-between gap-4 pb-2 border-b border-line">
+              <span className="text-ink-muted">Street address</span>
+              <span className="font-medium text-ink text-right">
+                {request.delivery_address || 'Not provided'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-ink-muted">Target date</span>
+              <span className="font-medium text-ink text-right">
+                {request.target_date || 'Flexible'}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-surface-soft border border-line text-xs text-ink-muted leading-relaxed">
+            Our sourcing team prepares quotes with partner freight rates and Nigerian tariff-code clearing estimates. No payment is requested until you review and accept a written quotation.
+          </div>
+        </div>
+      </div>
+
+      {/* Quotation status */}
+      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-3">
+        <h2 className="text-base font-bold text-ink">Written quotation</h2>
+        <p className="text-sm text-ink-muted leading-relaxed">
+          No written quotation has been issued by BesideShop for {request.reference} yet. When your quote is ready in Phase 7, fixed and estimated line items will appear here for comparison. Official bank payment details are issued only on an order invoice after quote acceptance.
         </p>
       </div>
 
+      {/* Private Documents & Messages */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-surface rounded-xl border border-line p-6 space-y-3">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-accent" />
-            <h2 className="text-base font-bold text-ink">Documents</h2>
+        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-accent" />
+              <h2 className="text-base font-bold text-ink">
+                Reference files ({attachments.length})
+              </h2>
+            </div>
+
+            {canAttachMore && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                  onChange={handleAddAttachment}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="min-h-[36px] text-xs px-3 py-1.5"
+                >
+                  {uploading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{uploadPercent}%</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Add file</span>
+                    </>
+                  )}
+                </Button>
+              </>
+            )}
           </div>
-          <p className="text-sm text-ink-muted">No files or invoices are attached to this request yet.</p>
+
+          {uploading && (
+            <div className="h-1.5 w-full bg-surface-subtle rounded-xl overflow-hidden">
+              <div
+                className="h-full bg-brand transition-all duration-200"
+                style={{ width: `${uploadPercent}%` }}
+              />
+            </div>
+          )}
+
+          {uploadError && (
+            <div role="alert" className="status-danger rounded-xl border px-3.5 py-2.5 text-xs">
+              {uploadError}
+            </div>
+          )}
+
+          {uploadSuccess && (
+            <div role="status" className="status-success rounded-xl border px-3.5 py-2.5 text-xs">
+              {uploadSuccess}
+            </div>
+          )}
+
+          {downloadError && (
+            <div role="alert" className="status-danger rounded-xl border px-3.5 py-2.5 text-xs">
+              {downloadError}
+            </div>
+          )}
+
+          {attachments.length === 0 ? (
+            <p className="text-sm text-ink-muted">
+              No reference photos or PDFs attached to this request yet.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {attachments.map((att) => {
+                const isBusy = downloadingId === att.id;
+                return (
+                  <li
+                    key={att.id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-surface-soft border border-line text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-ink truncate" title={att.original_filename}>
+                        {att.original_filename}
+                      </div>
+                      <div className="text-[11px] text-ink-muted">
+                        {formatFileSize(att.byte_size)} | Private signed access
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleOpenAttachment(att, false)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-surface-subtle text-ink font-semibold"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        )}
+                        <span>View</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleOpenAttachment(att, true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-surface-subtle text-ink font-semibold"
+                        aria-label={`Download ${att.original_filename}`}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        <div className="bg-surface rounded-xl border border-line p-6 space-y-3">
+        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-accent" />
             <h2 className="text-base font-bold text-ink">Messages</h2>
           </div>
-          <p className="text-sm text-ink-muted">
-            In-app order messaging connects in Phase 9. Until then, write to{' '}
+          <p className="text-sm text-ink-muted leading-relaxed">
+            Real-time in-app messaging connects in Phase 9. If you want to add context about{' '}
+            <span className="font-mono font-semibold text-ink">{request.reference}</span> right now, write to{' '}
             <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
               sales@besideshop.org
             </a>

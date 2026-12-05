@@ -33,18 +33,8 @@ function formatDateTime(iso: string): string {
   }
 }
 
-export const AdminQueuePage: React.FC = () => (
-  <div className="space-y-6">
-    <div>
-      <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Request queue</h1>
-      <p className="text-sm text-ink-muted mt-1">Incoming customer sourcing requests awaiting quote preparation.</p>
-    </div>
-    <EmptyState
-      title="No incoming requests loaded"
-      description="Live customer requests and the quote builder connect in Phases 6 and 7."
-    />
-  </div>
-);
+export { AdminQueuePage, AdminRequestDetailPage } from './AdminRequestsModule.tsx';
+export { AdminSuppliersPage } from './AdminSuppliersModule.tsx';
 
 export const AdminOrdersPage: React.FC = () => (
   <div className="space-y-6">
@@ -498,19 +488,6 @@ export const AdminVerificationsPage: React.FC = () => (
     <EmptyState
       title="No verification submissions"
       description="KYB review workflows connect in Phase 10."
-    />
-  </div>
-);
-
-export const AdminSuppliersPage: React.FC = () => (
-  <div className="space-y-6">
-    <div>
-      <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Suppliers (Staff only)</h1>
-      <p className="text-sm text-ink-muted mt-1">Internal directory of international supplier partners and cost notes protected by staff-only Postgres RLS.</p>
-    </div>
-    <EmptyState
-      title="Supplier directory ready in Postgres"
-      description="Staff CRUD screens for the suppliers and supplier_quote_costs tables connect alongside request and quote management in Phases 6 and 7."
     />
   </div>
 );

@@ -47,3 +47,9 @@ verify_jwt = true
 
 [functions.cloudinary-sign-download]
 verify_jwt = true
+
+[functions.submit-inquiry]
+verify_jwt = false
+
+[functions.notify-request-received]
+verify_jwt = true

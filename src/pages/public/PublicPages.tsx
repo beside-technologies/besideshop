@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { ArrowRight, Mail, Copy, Check } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Loader2, Mail, Send } from 'lucide-react';
 import { PublicOutletContext } from '../../layouts/PublicLayout.tsx';
 import { HowItWorks } from '../../components/HowItWorks.tsx';
 import { FeeCalculator } from '../../components/FeeCalculator.tsx';
 import { FaqSection } from '../../components/FaqSection.tsx';
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
 import { LEGAL_POLICIES, LegalPolicyKey } from '../../content/legalPolicies.ts';
+import { getSupabaseClient } from '../../lib/supabase.ts';
+import { publicInquirySchema } from '../../lib/requestValidation.ts';
 
 export const HowItWorksPage: React.FC = () => {
   const { openInquiry } = useOutletContext<PublicOutletContext>();
@@ -82,33 +84,86 @@ export const FaqPage: React.FC = () => {
 };
 
 export const ContactPage: React.FC = () => {
-  const [copied, setCopied] = useState(false);
+  const openedAtRef = useRef<number>(Date.now());
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [product, setProduct] = useState('');
   const [message, setMessage] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
-  const summary = [
-    'BesideShop Contact Message',
-    `Name: ${name || 'Not provided'}`,
-    `Email: ${email || 'Not provided'}`,
-    `Product: ${product || 'Not provided'}`,
-    `Details: ${message || 'None'}`,
-  ].join('\n');
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const subject = encodeURIComponent(`BesideShop Inquiry: ${product || 'General question'}`);
-    window.location.href = `mailto:sales@besideshop.org?subject=${subject}&body=${encodeURIComponent(summary)}`;
-  };
+    setErrorMessage(null);
 
-  const handleCopy = async () => {
+    const parsed = publicInquirySchema.safeParse({
+      source: 'contact_page',
+      fullName: name,
+      email,
+      phone,
+      category: 'Contact Inquiry',
+      productName: product,
+      quantityText: '',
+      deliveryCity: '',
+      preferredCountry: '',
+      notes: message,
+    });
+
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? 'Please check the form fields.');
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setErrorMessage('Service connection is unavailable. Please email sales@besideshop.org directly.');
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      await navigator.clipboard.writeText(summary);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
-    } catch {
-      setCopied(false);
+      const { data, error } = await supabase.functions.invoke('submit-inquiry', {
+        body: {
+          ...parsed.data,
+          website: honeypot,
+          elapsedMs: Date.now() - openedAtRef.current,
+        },
+      });
+
+      if (error) {
+        const msg =
+          typeof data === 'object' && data && 'error' in data && typeof data.error === 'string'
+            ? data.error
+            : error.message || 'Unable to submit your message right now.';
+        setErrorMessage(msg);
+        return;
+      }
+
+      const reference =
+        typeof data === 'object' && data && 'reference' in data && typeof data.reference === 'string'
+          ? data.reference
+          : null;
+
+      if (!reference) {
+        setErrorMessage('Message could not be confirmed by the server. Please try again.');
+        return;
+      }
+
+      setSubmittedRef(reference);
+      setName('');
+      setEmail('');
+      setPhone('');
+      setProduct('');
+      setMessage('');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Unable to send your message right now.'
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -121,7 +176,7 @@ export const ContactPage: React.FC = () => {
             Talk to our sourcing team
           </h1>
           <p className="text-sm sm:text-base text-ink-muted leading-relaxed">
-            BesideShop is operated by BesideBanq. Online contact submission connects to our server in Phase 6. Until then, use this form to prepare a message to{' '}
+            BesideShop is a product of the BesideBanq group. Send your sourcing question or product brief below and our team will respond by email or phone, or write directly to{' '}
             <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
               sales@besideshop.org
             </a>
@@ -140,82 +195,150 @@ export const ContactPage: React.FC = () => {
           </div>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-7 bg-surface-soft rounded-xl border border-line p-6 sm:p-8 space-y-4"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="contact-name" className="text-xs font-bold text-ink block mb-1">
-                Full name
-              </label>
-              <input
-                id="contact-name"
-                required
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your full name"
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink"
-              />
+        <div className="lg:col-span-7 bg-surface-soft rounded-xl border border-line p-6 sm:p-8">
+          {submittedRef ? (
+            <div className="space-y-4" role="status" aria-live="polite">
+              <div className="status-success rounded-xl border p-5 flex items-start gap-3">
+                <CheckCircle2 className="w-6 h-6 flex-shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-mono text-xs font-bold uppercase tracking-wider">
+                    Reference: {submittedRef}
+                  </div>
+                  <h2 className="text-lg font-bold text-ink">Message received</h2>
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    Thank you for reaching out. Our sourcing team has logged your inquiry and sent a confirmation copy to your email address.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button variant="secondary" onClick={() => setSubmittedRef(null)}>
+                  Send another message
+                </Button>
+                <LinkButton to="/app/sign-in" variant="primary">
+                  Open Customer Portal
+                </LinkButton>
+              </div>
             </div>
-            <div>
-              <label htmlFor="contact-email" className="text-xs font-bold text-ink block mb-1">
-                Email address
-              </label>
-              <input
-                id="contact-email"
-                required
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink"
-              />
-            </div>
-          </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {/* Visually hidden honeypot for spam protection */}
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input
+                  id="contact-website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </div>
 
-          <div>
-            <label htmlFor="contact-product" className="text-xs font-bold text-ink block mb-1">
-              Product or topic
-            </label>
-            <input
-              id="contact-product"
-              required
-              type="text"
-              value={product}
-              onChange={(e) => setProduct(e.target.value)}
-              placeholder="e.g. Packaging quote, bulk order question"
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink"
-            />
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="contact-name" className="text-xs font-bold text-ink block mb-1">
+                    Full name
+                  </label>
+                  <input
+                    id="contact-name"
+                    required
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your full name"
+                    disabled={submitting}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink placeholder:text-ink-muted/70"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-email" className="text-xs font-bold text-ink block mb-1">
+                    Email address
+                  </label>
+                  <input
+                    id="contact-email"
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@company.com"
+                    disabled={submitting}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink placeholder:text-ink-muted/70"
+                  />
+                </div>
+              </div>
 
-          <div>
-            <label htmlFor="contact-msg" className="text-xs font-bold text-ink block mb-1">
-              Message
-            </label>
-            <textarea
-              id="contact-msg"
-              required
-              rows={4}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Share quantities, specifications, or questions."
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink"
-            />
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="contact-phone" className="text-xs font-bold text-ink block mb-1">
+                    Phone or WhatsApp (optional)
+                  </label>
+                  <input
+                    id="contact-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+234 800 000 0000"
+                    disabled={submitting}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink placeholder:text-ink-muted/70"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-product" className="text-xs font-bold text-ink block mb-1">
+                    Product or topic
+                  </label>
+                  <input
+                    id="contact-product"
+                    required
+                    type="text"
+                    value={product}
+                    onChange={(e) => setProduct(e.target.value)}
+                    placeholder="e.g. Heavy-duty machine, spare parts"
+                    disabled={submitting}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink placeholder:text-ink-muted/70"
+                  />
+                </div>
+              </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <Button type="submit" variant="primary" className="flex-1">
-              <Mail className="w-4 h-4" />
-              <span>Open Email Draft</span>
-            </Button>
-            <Button type="button" variant="secondary" onClick={handleCopy}>
-              {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-              <span>{copied ? 'Copied' : 'Copy Message'}</span>
-            </Button>
-          </div>
-        </form>
+              <div>
+                <label htmlFor="contact-msg" className="text-xs font-bold text-ink block mb-1">
+                  Message
+                </label>
+                <textarea
+                  id="contact-msg"
+                  required
+                  rows={4}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Share quantities, specifications, target city, or questions."
+                  disabled={submitting}
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-line-strong bg-bg text-ink placeholder:text-ink-muted/70"
+                />
+              </div>
+
+              {errorMessage && (
+                <div role="alert" className="status-danger rounded-xl border px-4 py-3 text-xs sm:text-sm">
+                  {errorMessage}
+                </div>
+              )}
+
+              <div className="pt-1">
+                <Button type="submit" variant="primary" className="w-full sm:w-auto" disabled={submitting}>
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Sending message...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Send message</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -230,7 +353,7 @@ export const LegalPage: React.FC<{ policy: LegalPolicyKey }> = ({ policy }) => {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="space-y-3 pb-6 border-b border-line">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">
-            BesideShop Legal Documentation (Operated by BesideBanq)
+            BesideShop Legal Documentation (BesideBanq Group)
           </p>
           <h1 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">{doc.title}</h1>
           <p className="text-xs text-ink-muted">{doc.effectiveDate}</p>

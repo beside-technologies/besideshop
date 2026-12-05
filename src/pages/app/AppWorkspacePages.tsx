@@ -1,10 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Building2, CheckCircle2, Eye, EyeOff, Loader2, Lock, Plus, User } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Bell,
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Plus,
+  User,
+} from 'lucide-react';
 import { RequestsPage, ProcurementRequest } from '../../components/portal/RequestsPage.tsx';
-import { RequestDetailPage } from '../../components/portal/RequestDetailPage.tsx';
-import { NewRequestModal } from '../../components/portal/NewRequestModal.tsx';
-import { EmptyState } from '../../components/ui/StateBlock.tsx';
+import { RequestDetailPage, RequestDetailData } from '../../components/portal/RequestDetailPage.tsx';
+import { RequestFormWizard } from '../../components/portal/NewRequestModal.tsx';
+import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlock.tsx';
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
@@ -15,7 +29,15 @@ import {
   formatAuthError,
   setPasswordSchema,
 } from '../../lib/authValidation.ts';
-import type { AccountType, KybStatus } from '../../lib/database.types.ts';
+import { REQUEST_STATUS_META } from '../../lib/requestValidation.ts';
+import type {
+  AccountType,
+  AttachmentRow,
+  KybStatus,
+  NotificationRow,
+  RequestItemRow,
+  RequestRow,
+} from '../../lib/database.types.ts';
 
 function kybBadgeProps(status: KybStatus | undefined): {
   tone: 'neutral' | 'warning' | 'success' | 'danger';
@@ -33,10 +55,90 @@ function kybBadgeProps(status: KybStatus | undefined): {
   }
 }
 
+function formatDateTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-NG', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+interface RequestWithItems extends RequestRow {
+  request_items?: Array<Pick<RequestItemRow, 'quantity' | 'unit' | 'currency'>>;
+}
+
+function mapToProcurementRequest(row: RequestWithItems): ProcurementRequest {
+  const firstItem = row.request_items?.[0];
+  const quantityLabel = firstItem
+    ? `${firstItem.quantity.toLocaleString('en-US')} ${firstItem.unit}`
+    : 'See brief';
+  return {
+    id: row.id,
+    reference: row.reference,
+    category: row.category,
+    title: row.title,
+    specsSummary: row.description,
+    destination: row.delivery_city,
+    quantityLabel,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
 export const DashboardPage: React.FC = () => {
   const { profile, organization, user } = useAuth();
-  const firstName = profile?.full_name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'there';
+  const navigate = useNavigate();
+  const firstName =
+    profile?.full_name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'there';
   const profileIncomplete = !profile?.full_name?.trim() || !profile?.phone?.trim();
+
+  const summaryQuery = useQuery({
+    queryKey: ['customer-dashboard-summary', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+
+      const [
+        { data: recentRows, error: reqErr },
+        { count: openRequestsCount },
+        { count: awaitingQuotesCount },
+        { count: activeOrdersCount },
+      ] = await Promise.all([
+        supabase
+          .from('requests')
+          .select('*, request_items(quantity, unit, currency)')
+          .order('created_at', { ascending: false })
+          .limit(5),
+        supabase
+          .from('requests')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['submitted', 'sourcing', 'quoted']),
+        supabase
+          .from('quotes')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'sent'),
+        supabase
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .not('status', 'in', '("delivered","cancelled")'),
+      ]);
+
+      if (reqErr) throw new Error(reqErr.message);
+
+      return {
+        recentRequests: ((recentRows as RequestWithItems[]) ?? []).map(mapToProcurementRequest),
+        openRequestsCount: openRequestsCount ?? 0,
+        awaitingQuotesCount: awaitingQuotesCount ?? 0,
+        activeOrdersCount: activeOrdersCount ?? 0,
+      };
+    },
+  });
+
+  const summary = summaryQuery.data;
 
   return (
     <div className="space-y-6">
@@ -74,43 +176,126 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-surface rounded-xl border border-line p-5 space-y-1">
           <span className="text-xs text-ink-muted font-semibold">Open requests</span>
-          <div className="text-2xl font-bold font-mono text-ink">0</div>
+          <div className="text-2xl font-bold font-mono text-ink">
+            {summaryQuery.isLoading ? '...' : summary?.openRequestsCount ?? 0}
+          </div>
         </div>
         <div className="bg-surface rounded-xl border border-line p-5 space-y-1">
           <span className="text-xs text-ink-muted font-semibold">Quotes awaiting decision</span>
-          <div className="text-2xl font-bold font-mono text-ink">0</div>
+          <div className="text-2xl font-bold font-mono text-ink">
+            {summaryQuery.isLoading ? '...' : summary?.awaitingQuotesCount ?? 0}
+          </div>
         </div>
         <div className="bg-surface rounded-xl border border-line p-5 space-y-1">
           <span className="text-xs text-ink-muted font-semibold">Active orders</span>
-          <div className="text-2xl font-bold font-mono text-ink">0</div>
+          <div className="text-2xl font-bold font-mono text-ink">
+            {summaryQuery.isLoading ? '...' : summary?.activeOrdersCount ?? 0}
+          </div>
         </div>
       </div>
 
-      <EmptyState
-        title="No sourcing activity yet"
-        description="Your account is signed in and ready. Live sourcing request submissions, written quotes, and order timelines connect next in Phases 6 to 9."
-        actionNode={
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <LinkButton to="/app/requests/new" variant="primary">
-              Start a request
-            </LinkButton>
-            <LinkButton to="/app/account" variant="secondary">
-              Review account details
-            </LinkButton>
+      {summaryQuery.isLoading ? (
+        <LoadingState label="Loading your recent sourcing activity..." />
+      ) : summaryQuery.isError ? (
+        <ErrorState
+          title="Unable to load workspace activity"
+          description={
+            summaryQuery.error instanceof Error
+              ? summaryQuery.error.message
+              : 'Please try again.'
+          }
+          onRetry={() => void summaryQuery.refetch()}
+        />
+      ) : !summary || summary.recentRequests.length === 0 ? (
+        <EmptyState
+          title="No sourcing requests yet"
+          description="Submit your first sourcing brief with product details, delivery city, and optional reference photos or PDFs."
+          actionNode={
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <LinkButton to="/app/requests/new" variant="primary">
+                Start a request
+              </LinkButton>
+              <LinkButton to="/app/account" variant="secondary">
+                Review account details
+              </LinkButton>
+            </div>
+          }
+        />
+      ) : (
+        <div className="bg-surface rounded-xl border border-line overflow-hidden">
+          <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-ink">Recent sourcing requests</h2>
+            <Link to="/app/requests" className="text-xs font-semibold text-accent hover:underline">
+              View all requests
+            </Link>
           </div>
-        }
-      />
+          <div className="divide-y divide-line">
+            {summary.recentRequests.map((req) => {
+              const meta = REQUEST_STATUS_META[req.status];
+              return (
+                <button
+                  key={req.id}
+                  type="button"
+                  onClick={() => navigate(`/app/requests/${encodeURIComponent(req.reference)}`)}
+                  className="w-full text-left px-5 py-4 hover:bg-surface-soft transition-colors flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-ink">{req.reference}</span>
+                      <span className="text-xs text-ink-muted">| {req.category}</span>
+                    </div>
+                    <div className="text-sm font-semibold text-ink truncate">{req.title}</div>
+                    <div className="text-xs text-ink-muted">
+                      {req.quantityLabel} | {req.destination}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <StatusBadge tone={meta.tone} label={meta.label} />
+                    <ChevronRight className="w-4 h-4 text-ink-muted" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
 export const RequestsRoutePage: React.FC = () => {
   const navigate = useNavigate();
-  const requests: ProcurementRequest[] = [];
+  const { user } = useAuth();
+
+  const requestsQuery = useQuery<ProcurementRequest[]>({
+    queryKey: ['customer-requests', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+
+      const { data, error } = await supabase
+        .from('requests')
+        .select('*, request_items(quantity, unit, currency)')
+        .order('created_at', { ascending: false });
+
+      if (error) throw new Error(error.message);
+      return ((data as RequestWithItems[]) ?? []).map(mapToProcurementRequest);
+    },
+  });
 
   return (
     <RequestsPage
-      requests={requests}
+      requests={requestsQuery.data ?? []}
+      loading={requestsQuery.isLoading}
+      errorMessage={
+        requestsQuery.isError
+          ? requestsQuery.error instanceof Error
+            ? requestsQuery.error.message
+            : 'Failed to load requests.'
+          : null
+      }
+      onRetry={() => void requestsQuery.refetch()}
       onSelectRequest={(ref) => navigate(`/app/requests/${encodeURIComponent(ref)}`)}
       onNewRequest={() => navigate('/app/requests/new')}
     />
@@ -119,21 +304,32 @@ export const RequestsRoutePage: React.FC = () => {
 
 export const NewRequestPage: React.FC = () => {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(true);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">New sourcing request</h1>
-      <p className="text-sm text-ink-muted">
-        Complete the three steps below. Server persistence and private file uploads connect in Phase 6.
-      </p>
-      <NewRequestModal
-        isOpen={open}
-        onClose={() => {
-          setOpen(false);
-          navigate('/app/requests');
-        }}
-      />
+    <div className="max-w-3xl mx-auto space-y-5">
+      <div>
+        <Link
+          to="/app/requests"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink mb-2"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to requests</span>
+        </Link>
+        <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+          New sourcing request
+        </h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Complete the three steps below. Your request and private reference files are saved directly to your account.
+        </p>
+      </div>
+
+      <div className="bg-surface rounded-xl border border-line p-5 sm:p-7">
+        <RequestFormWizard
+          onCancel={() => navigate('/app/requests')}
+          onViewRequest={(ref) => navigate(`/app/requests/${encodeURIComponent(ref)}`)}
+          onViewAllRequests={() => navigate('/app/requests')}
+        />
+      </div>
     </div>
   );
 };
@@ -141,14 +337,78 @@ export const NewRequestPage: React.FC = () => {
 export const RequestDetailRoutePage: React.FC = () => {
   const navigate = useNavigate();
   const { reference } = useParams();
+  const { user, profile, organization } = useAuth();
+  const queryClient = useQueryClient();
+
+  const detailQuery = useQuery<RequestDetailData | null>({
+    queryKey: ['customer-request-detail', user?.id, reference],
+    enabled: Boolean(user?.id && reference),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+
+      const { data: reqRow, error: reqErr } = await supabase
+        .from('requests')
+        .select('*')
+        .eq('reference', reference ?? '')
+        .maybeSingle();
+
+      if (reqErr) throw new Error(reqErr.message);
+      if (!reqRow) return null;
+
+      const [{ data: items, error: itemsErr }, { data: attachments, error: attErr }] =
+        await Promise.all([
+          supabase
+            .from('request_items')
+            .select('*')
+            .eq('request_id', reqRow.id)
+            .order('created_at', { ascending: true }),
+          supabase
+            .from('attachments')
+            .select('*')
+            .eq('request_id', reqRow.id)
+            .order('created_at', { ascending: false }),
+        ]);
+
+      if (itemsErr) throw new Error(itemsErr.message);
+      if (attErr) throw new Error(attErr.message);
+
+      return {
+        request: reqRow as RequestRow,
+        items: (items as RequestItemRow[]) ?? [],
+        attachments: (attachments as AttachmentRow[]) ?? [],
+      };
+    },
+  });
+
+  if (detailQuery.isLoading) {
+    return <LoadingState label={`Loading request ${reference || ''}...`} />;
+  }
+
+  if (detailQuery.isError) {
+    return (
+      <ErrorState
+        title="Unable to load request details"
+        description={
+          detailQuery.error instanceof Error ? detailQuery.error.message : 'Please try again.'
+        }
+        onRetry={() => void detailQuery.refetch()}
+      />
+    );
+  }
 
   return (
-    <div className="space-y-3">
-      {reference && (
-        <p className="text-xs font-mono text-ink-muted">Requested reference: {reference}</p>
-      )}
-      <RequestDetailPage request={null} onBack={() => navigate('/app/requests')} />
-    </div>
+    <RequestDetailPage
+      detail={detailQuery.data ?? null}
+      currentUserId={user?.id}
+      organizationId={profile?.account_type === 'business' ? organization?.id ?? null : null}
+      onBack={() => navigate('/app/requests')}
+      onAttachmentUploaded={async () => {
+        await queryClient.invalidateQueries({
+          queryKey: ['customer-request-detail', user?.id, reference],
+        });
+      }}
+    />
   );
 };
 
@@ -226,18 +486,142 @@ export const MessagesPage: React.FC = () => {
 };
 
 export const NotificationsPage: React.FC = () => {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [markingAll, setMarkingAll] = useState(false);
+
+  const notifQuery = useQuery<NotificationRow[]>({
+    queryKey: ['customer-notifications', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase connection is not configured.');
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw new Error(error.message);
+      return (data as NotificationRow[]) ?? [];
+    },
+  });
+
+  const notifications = notifQuery.data ?? [];
+  const unreadCount = notifications.filter((n) => !n.read_at).length;
+
+  const markRead = async (id: string) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', id);
+    await queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] });
+  };
+
+  const markAllRead = async () => {
+    if (!user || unreadCount === 0) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    setMarkingAll(true);
+    try {
+      await supabase
+        .from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('user_id', user.id)
+        .is('read_at', null);
+      await queryClient.invalidateQueries({ queryKey: ['customer-notifications', user?.id] });
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Notifications</h1>
-        <p className="text-sm text-ink-muted mt-1">
-          Quote alerts, payment confirmations, and delivery milestone updates.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">Notifications</h1>
+          <p className="text-sm text-ink-muted mt-1">
+            Request updates, quote alerts, payment confirmations, and delivery milestones.
+          </p>
+        </div>
+        {unreadCount > 0 && (
+          <Button
+            variant="secondary"
+            disabled={markingAll}
+            onClick={() => void markAllRead()}
+          >
+            <Check className="w-4 h-4" />
+            <span>Mark all read ({unreadCount})</span>
+          </Button>
+        )}
       </div>
-      <EmptyState
-        title="You are all caught up"
-        description="No notifications have been recorded for this workspace yet."
-      />
+
+      {notifQuery.isLoading ? (
+        <LoadingState label="Loading notifications..." />
+      ) : notifQuery.isError ? (
+        <ErrorState
+          title="Unable to load notifications"
+          description={
+            notifQuery.error instanceof Error ? notifQuery.error.message : 'Please try again.'
+          }
+          onRetry={() => void notifQuery.refetch()}
+        />
+      ) : notifications.length === 0 ? (
+        <EmptyState
+          title="You are all caught up"
+          description="No notifications have been recorded for this workspace yet."
+        />
+      ) : (
+        <div className="bg-surface rounded-xl border border-line divide-y divide-line overflow-hidden">
+          {notifications.map((n) => {
+            const isUnread = !n.read_at;
+            return (
+              <div
+                key={n.id}
+                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+                  isUnread ? 'bg-tint/40' : ''
+                }`}
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <Bell className="w-4 h-4 text-accent flex-shrink-0 mt-1" />
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-ink">{n.title}</span>
+                      {isUnread && <StatusBadge tone="info" label="Unread" />}
+                    </div>
+                    <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">{n.body}</p>
+                    <div className="text-[11px] text-ink-muted">{formatDateTime(n.created_at)}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                  {n.link_path && (
+                    <LinkButton
+                      to={n.link_path}
+                      variant="secondary"
+                      className="min-h-[36px] text-xs px-3 py-1.5"
+                      onClick={() => {
+                        if (isUnread) void markRead(n.id);
+                      }}
+                    >
+                      Open
+                    </LinkButton>
+                  )}
+                  {isUnread && (
+                    <button
+                      type="button"
+                      onClick={() => void markRead(n.id)}
+                      className="text-xs font-semibold text-ink-muted hover:text-ink px-2 py-1.5"
+                    >
+                      Mark read
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
