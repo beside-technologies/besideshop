@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { SOURCING_COUNTRIES_TEXT } from '../lib/sourcing.ts';
 
 interface FaqSectionProps {
   headingAs?: 'h1' | 'h2';
@@ -11,9 +12,14 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ headingAs = 'h2' }) => {
 
   const faqs = [
     {
+      id: 'countries',
+      q: 'Which countries does BesideShop source from?',
+      a: `We source directly from suppliers in ${SOURCING_COUNTRIES_TEXT}, handling supplier quotes, sample and pre-shipment checks, air or sea freight, Nigerian customs clearing, and door-to-door delivery.`,
+    },
+    {
       id: 'products',
       q: 'What types of products can BesideShop help me source?',
-      a: 'We source packaging for beauty and food brands, food and hospitality supplies, tech gadgets and accessories, fashion and branded merchandise, and corporate items from international suppliers. If you have reference photos or specifications for another lawful product, send us the details and we will confirm availability in your quote.',
+      a: 'We source heavy-duty production machines (such as toilet roll, plastic, and slippers machines), construction equipment, gadget store stock, car spare parts, solar and power hardware, household items, fashion and merchandise, and hospitality or brand packaging. If you have specifications or photos for another lawful item, share your brief and we will confirm availability in your quote.',
     },
     {
       id: 'pricing',
@@ -23,7 +29,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ headingAs = 'h2' }) => {
     {
       id: 'samples',
       q: 'Can I review samples or photos before bulk production or shipping?',
-      a: 'Yes. For custom-branded or made-to-order goods, we include a sample approval step and dated photo or video evidence before goods move. Off-the-shelf items can skip custom production steps where they are not needed.',
+      a: 'Yes. For custom-branded or made-to-order goods and machinery, we include sample approval or dated photo and video inspection checks before goods leave the supplier. Off-the-shelf items can skip custom production steps where they are not needed.',
     },
     {
       id: 'payment',

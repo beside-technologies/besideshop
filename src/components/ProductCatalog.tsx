@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from './ui/Button.tsx';
 import { GoodsArtId, GoodsIllustration } from './illustrations/BesideIllustrations.tsx';
 import { useAutoplayTabs } from '../hooks/useAutoplayTabs.ts';
+import { SOURCING_COUNTRIES_TEXT } from '../lib/sourcing.ts';
 
 interface ProductCatalogProps {
   onOpenInquiry: (category?: string) => void;
@@ -219,7 +220,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ onOpenInquiry })
             What you can source
           </h2>
           <p className="text-base sm:text-lg text-ink-muted">
-            Eight core categories we source from international suppliers. Ask us about any other machine, spare part, or product you need.
+            Eight core categories we source directly from {SOURCING_COUNTRIES_TEXT}. Ask us about any other machine, spare part, or product you need.
           </p>
         </div>
 

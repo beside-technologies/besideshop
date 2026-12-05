@@ -68,6 +68,11 @@ describe('Phase 3 landing page structure and copy standards', () => {
     expect(goods).toContain('Request this');
     expect(goods).toContain('Illustrations only.');
     expect(goods).toContain('useAutoplayTabs');
+
+    const sourcing = fs.readFileSync(path.join(ROOT, 'src/lib/sourcing.ts'), 'utf-8');
+    for (const country of ['China', 'India', 'Vietnam', 'Indonesia', 'Turkey', 'Bangladesh']) {
+      expect(sourcing).toContain(country);
+    }
   });
 
   it('includes all 6 animated How It Works steps labelled as illustrations with no visible play/pause controls', () => {

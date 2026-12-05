@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, MapPin, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { BrandLogo } from './ui/BrandLogo.tsx';
 import { ThemeSwitcher } from './ui/ThemeSwitcher.tsx';
+import { SOURCING_COUNTRIES_TEXT } from '../lib/sourcing.ts';
 
 interface FooterProps {
   onOpenCookiePreferences: () => void;
@@ -23,7 +24,7 @@ export const Footer: React.FC<FooterProps> = ({
               <BrandLogo variant="dark" className="h-9 w-auto" />
             </Link>
             <p className="text-sm text-inverse-muted leading-relaxed max-w-sm">
-              Managed international sourcing, itemised quoting, production checks, and Nigerian delivery for businesses and individuals. Part of BesideBanq.
+              Managed international sourcing from {SOURCING_COUNTRIES_TEXT} to Nigeria for businesses and individuals. Part of BesideBanq.
             </p>
             <div className="pt-1">
               <button

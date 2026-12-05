@@ -31,7 +31,7 @@ const BANNED_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'invented vessels or bills of lading', regex: /CMA CGM|Maersk|COSCO|Turkish Cargo|BL-2026/i },
   { label: 'hardcoded fake KPIs or FX rates', regex: /28,150,000|38,400,000|1,485\.00|205\.50|100% Pre-Cleared/i },
   { label: 'unverified ISO or audit score claims', regex: /ISO 9001|Audit Score/i },
-  { label: 'unconfirmed country or factory hub list', regex: /\bChina\b|\bTurkey\b|\bVietnam\b|\bIndia\b|Guangdong|Foshan|Istanbul|Zhejiang|Jiangsu|Ningbo/i },
+  { label: 'unconfirmed factory city hub list', regex: /Guangdong|Foshan|Istanbul|Zhejiang|Jiangsu|Ningbo/i },
   { label: 'preloaded sample file', regex: /sample_design_spec\.pdf/i },
   { label: 'unconfirmed legal company name', regex: /BesideShop Operations Limited|BesideShop Logistics Ltd/i },
   { label: 'old placeholder email', regex: /support@besideshop\.com/i },

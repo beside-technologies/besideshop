@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { Button } from './ui/Button.tsx';
 import { GoodsArtId, GoodsIllustration } from './illustrations/BesideIllustrations.tsx';
+import { SOURCING_COUNTRIES_TEXT } from '../lib/sourcing.ts';
 
 interface HeroProps {
   onStartRequest: () => void;
@@ -33,7 +34,7 @@ export const Hero: React.FC<HeroProps> = ({ onStartRequest }) => {
             </h1>
 
             <p className="text-base sm:text-lg text-ink-muted max-w-2xl leading-relaxed">
-              Managed international sourcing for Nigerian businesses and individuals, from request to delivery. From heavy-duty machines and spare parts to gadgets, solar gear, and household stock, we quote clearly, inspect before dispatch, and deliver to your door.
+              Managed international sourcing from {SOURCING_COUNTRIES_TEXT} to Nigeria. From heavy-duty machines and spare parts to gadgets, solar gear, and household stock, we quote clearly, inspect before dispatch, and deliver to your door.
             </p>
 
             <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-ink font-medium pt-1">
