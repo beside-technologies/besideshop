@@ -6,12 +6,12 @@ import {
   FileText,
   Loader2,
   MapPin,
-  MessageSquare,
   Upload,
 } from 'lucide-react';
 import { Button } from '../ui/Button.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { QuoteComparisonPanel } from './QuoteComparisonPanel.tsx';
+import { OrderChatPanel } from './OrderChatPanel.tsx';
 import {
   REQUEST_STATUS_META,
   formatFileSize,
@@ -95,6 +95,7 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
   }
 
   const { request, items, attachments, quotes, existingOrderReference } = detail;
+  const referenceAttachments = attachments.filter((att) => att.purpose !== 'chat');
   const statusMeta = REQUEST_STATUS_META[request.status];
   const primaryItem = items[0];
   const specEntries = Object.entries(primaryItem?.specifications ?? {}).filter(
@@ -315,7 +316,7 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
             <div className="flex items-center gap-2">
               <FileText className="w-4 h-4 text-accent" />
               <h2 className="text-base font-bold text-ink">
-                Reference files ({attachments.length})
+                Reference files ({referenceAttachments.length})
               </h2>
             </div>
 
@@ -378,13 +379,13 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
             </div>
           )}
 
-          {attachments.length === 0 ? (
+          {referenceAttachments.length === 0 ? (
             <p className="text-sm text-ink-muted">
               No reference photos or PDFs attached to this request yet.
             </p>
           ) : (
             <ul className="space-y-2.5">
-              {attachments.map((att) => {
+              {referenceAttachments.map((att) => {
                 const isBusy = downloadingId === att.id;
                 return (
                   <li
@@ -430,20 +431,15 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
           )}
         </div>
 
-        <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-3">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-accent" />
-            <h2 className="text-base font-bold text-ink">Messages</h2>
-          </div>
-          <p className="text-sm text-ink-muted leading-relaxed">
-            Real-time in-app messaging connects in Phase 9. If you want to add context about{' '}
-            <span className="font-mono font-semibold text-ink">{request.reference}</span> right now, write to{' '}
-            <a href="mailto:sales@besideshop.org" className="font-semibold text-accent underline">
-              sales@besideshop.org
-            </a>
-            .
-          </p>
-        </div>
+        <OrderChatPanel
+          requestId={request.id}
+          threadReference={request.reference}
+          ownerUserId={request.user_id}
+          organizationId={request.organization_id}
+          isStaffView={false}
+          heading="Request messages"
+          compact
+        />
       </div>
     </div>
   );

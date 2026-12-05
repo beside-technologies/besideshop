@@ -330,6 +330,48 @@ export interface OrderMilestoneRow {
   updated_at: string;
 }
 
+export type EvidenceKind =
+  | 'sample_photo'
+  | 'sample_video'
+  | 'production_photo'
+  | 'inspection_photo'
+  | 'inspection_video'
+  | 'packing_photo'
+  | 'delivery_proof';
+
+export interface EvidenceRow {
+  id: string;
+  order_id: string;
+  milestone_id: string | null;
+  kind: EvidenceKind;
+  caption: string;
+  captured_at: string;
+  storage_provider: 'cloudinary';
+  cloudinary_public_id: string;
+  cloudinary_resource_type: CloudinaryResourceType;
+  cloudinary_delivery_type: 'authenticated';
+  original_filename: string;
+  mime_type: string;
+  byte_size: number;
+  uploaded_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SampleApprovalStatus = 'pending' | 'approved' | 'changes_requested';
+
+export interface SampleApprovalRow {
+  id: string;
+  order_id: string;
+  round_number: number;
+  status: SampleApprovalStatus;
+  customer_notes: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PaymentRow {
   id: string;
   order_id: string;

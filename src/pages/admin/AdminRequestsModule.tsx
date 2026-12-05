@@ -26,6 +26,7 @@ import { hasAdminPermission } from '../../lib/rbac.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import { getSignedDownloadUrl } from '../../lib/storage.ts';
 import { AdminQuoteBuilder } from './AdminQuoteBuilder.tsx';
+import { OrderChatPanel } from '../../components/portal/OrderChatPanel.tsx';
 import {
   INQUIRY_STATUS_META,
   REQUEST_STATUS_META,
@@ -937,6 +938,8 @@ export const AdminRequestDetailPage: React.FC = () => {
 
   const { request, items, attachments, customerProfile, organization, activeStaff } =
     detailQuery.data;
+  const referenceAttachments = attachments.filter((att) => att.purpose !== 'chat');
+  const canReplyMessages = hasAdminPermission(staffRole, 'messages:reply');
   const statusMeta = REQUEST_STATUS_META[request.status];
   const primaryItem = items[0];
   const specEntries = Object.entries(primaryItem?.specifications ?? {}).filter(
@@ -1188,7 +1191,7 @@ export const AdminRequestDetailPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-accent" />
             <h2 className="text-base font-bold text-ink">
-              Customer reference files ({attachments.length})
+              Customer reference files ({referenceAttachments.length})
             </h2>
           </div>
 
@@ -1198,13 +1201,13 @@ export const AdminRequestDetailPage: React.FC = () => {
             </div>
           )}
 
-          {attachments.length === 0 ? (
+          {referenceAttachments.length === 0 ? (
             <p className="text-sm text-ink-muted">
               No reference photos or PDFs were attached to this request.
             </p>
           ) : (
             <ul className="space-y-2.5">
-              {attachments.map((att) => {
+              {referenceAttachments.map((att) => {
                 const isBusy = downloadingId === att.id;
                 return (
                   <li
@@ -1258,6 +1261,17 @@ export const AdminRequestDetailPage: React.FC = () => {
         onQuoteMutated={async () => {
           await detailQuery.refetch();
         }}
+      />
+
+      {/* Realtime Request Conversation */}
+      <OrderChatPanel
+        requestId={request.id}
+        threadReference={request.reference}
+        ownerUserId={request.user_id}
+        organizationId={request.organization_id}
+        isStaffView={true}
+        canSend={canReplyMessages}
+        heading="Request conversation with customer"
       />
     </div>
   );
