@@ -23,6 +23,7 @@ import {
 import type {
   OrderRow,
   PaymentRow,
+  QuoteOptionRow,
   RequestItemRow,
   RequestRow,
 } from '../../lib/database.types.ts';
@@ -42,11 +43,13 @@ export const ProcurementAnalyticsModule: React.FC = () => {
         { data: requestItems, error: riErr },
         { data: orders, error: oErr },
         { data: payments, error: pErr },
+        { data: quoteOptions },
       ] = await Promise.all([
         supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(200),
         supabase.from('request_items').select('*').limit(500),
         supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(200),
         supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(300),
+        supabase.from('quote_options').select('*').limit(500),
       ]);
 
       if (rErr) throw new Error(rErr.message);
@@ -59,6 +62,7 @@ export const ProcurementAnalyticsModule: React.FC = () => {
         requestItems: (requestItems as RequestItemRow[]) ?? [],
         orders: (orders as OrderRow[]) ?? [],
         payments: (payments as PaymentRow[]) ?? [],
+        quoteOptions: (quoteOptions as QuoteOptionRow[]) ?? [],
       };
     },
   });
@@ -192,32 +196,98 @@ export const ProcurementAnalyticsModule: React.FC = () => {
             </div>
 
             <div className="bg-surface rounded-xl border border-line p-5 space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-                <TrendingDown className="w-3.5 h-3.5 text-accent" />
-                <span>Savings vs target budget</span>
-              </div>
-              {metrics.savingsVsTarget.length === 0 ? (
-                <div className="text-sm font-semibold text-ink-muted">
-                  Add target unit budgets on requests to track savings
-                </div>
-              ) : (
-                <div className="space-y-0.5">
-                  {metrics.savingsVsTarget.map((s) => (
-                    <div
-                      key={s.currency}
-                      className={`font-mono text-lg font-bold ${
-                        s.savedMinor >= 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-ink'
-                      }`}
-                    >
-                      {s.savedMinor >= 0 ? '+' : ''}
-                      {formatMinorMoney(s.savedMinor, s.currency)}
+              {(() => {
+                const verifiedBudgetSavings = metrics.savingsVsTarget.filter(
+                  (s) => s.verifiedSavingsMinor > 0
+                );
+                const compSavings = metrics.competitiveQuoteSavings;
+
+                if (verifiedBudgetSavings.length > 0) {
+                  const beatCount = verifiedBudgetSavings.reduce(
+                    (sum, s) => sum + s.ordersBeatingTarget,
+                    0
+                  );
+                  return (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                        <TrendingDown className="w-3.5 h-3.5 text-accent" />
+                        <span>Verified savings vs budget</span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {verifiedBudgetSavings.map((s) => (
+                          <div
+                            key={s.currency}
+                            className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400"
+                          >
+                            +{formatMinorMoney(s.verifiedSavingsMinor, s.currency)}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="text-[11px] text-ink-muted">
+                        Across {beatCount} order{beatCount === 1 ? '' : 's'} sourced below target
+                      </div>
+                    </>
+                  );
+                }
+
+                if (compSavings.length > 0) {
+                  const compCount = compSavings.reduce((sum, s) => sum + s.comparedOrders, 0);
+                  return (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                        <TrendingDown className="w-3.5 h-3.5 text-accent" />
+                        <span>Competitive quote savings</span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {compSavings.map((s) => (
+                          <div
+                            key={s.currency}
+                            className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400"
+                          >
+                            +{formatMinorMoney(s.savedVsMedianMinor, s.currency)}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="text-[11px] text-ink-muted">
+                        Saved vs median alternative quote ({compCount} order
+                        {compCount === 1 ? '' : 's'})
+                      </div>
+                    </>
+                  );
+                }
+
+                if (metrics.savingsVsTarget.length > 0) {
+                  return (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                        <TrendingDown className="w-3.5 h-3.5 text-accent" />
+                        <span>Verified market pricing</span>
+                      </div>
+                      <div className="text-sm font-semibold text-ink">
+                        {metrics.totalOrders} confirmed order{metrics.totalOrders === 1 ? '' : 's'}
+                      </div>
+                      <div className="text-[11px] text-ink-muted">
+                        Based on verified factory quotes per currency
+                      </div>
+                    </>
+                  );
+                }
+
+                return (
+                  <>
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                      <TrendingDown className="w-3.5 h-3.5 text-accent" />
+                      <span>Verified sourcing savings</span>
                     </div>
-                  ))}
-                </div>
-              )}
-              <div className="text-[11px] text-ink-muted">Compared strictly per currency</div>
+                    <div className="text-sm font-semibold text-ink-muted">
+                      Add target budgets or compare multi-option quotes to track savings
+                    </div>
+                    <div className="text-[11px] text-ink-muted">
+                      Measured strictly per currency
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 

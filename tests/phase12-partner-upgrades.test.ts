@@ -370,6 +370,9 @@ describe('Phase 12: Procurement & Supplier Analytics Calculations', () => {
         targetTotalMinor: 100000000,
         actualProductMinor: 85000000,
         savedMinor: 15000000,
+        verifiedSavingsMinor: 15000000,
+        ordersBeatingTarget: 1,
+        ordersAboveInitialEstimate: 0,
         matchedOrders: 1,
       },
     ]);
@@ -490,5 +493,139 @@ describe('Phase 12: SQL migration & PDF NRS guards', () => {
     expect(fnCode).not.toContain('snapshot_lines');
     expect(fnCode).not.toContain('\u2014');
     expect(configToml).toContain('[functions.track-shipment]');
+  });
+
+  it('prevents unrealistic low target budgets from showing negative verified savings and calculates median competitive quote savings', () => {
+    const metrics = computeProcurementMetrics({
+      requests: [
+        {
+          id: 'req-low',
+          reference: 'BS-REQ-500',
+          user_id: 'u-1',
+          organization_id: null,
+          category: 'Heavy-Duty Machines',
+          title: 'Extrusion machine',
+          description: '',
+          delivery_city: 'Lagos',
+          delivery_address: null,
+          target_date: null,
+          status: 'accepted',
+          assigned_staff_id: null,
+          source: 'portal',
+          created_at: '2026-12-05T08:00:00Z',
+          updated_at: '2026-12-05T08:00:00Z',
+        },
+      ],
+      requestItems: [
+        {
+          id: 'ri-low',
+          request_id: 'req-low',
+          item_name: 'Extrusion machine',
+          quantity: 1,
+          unit: 'machines',
+          specifications: {},
+          // Buyer unrealistically guessed NGN 100,000 for an NGN 5,000,000 machine
+          target_unit_price_minor: 10_000_000,
+          currency: 'NGN',
+          created_at: '2026-12-05T08:00:00Z',
+          updated_at: '2026-12-05T08:00:00Z',
+        },
+      ],
+      orders: [
+        {
+          id: 'ord-low',
+          reference: 'BS-ORD-500',
+          request_id: 'req-low',
+          quote_id: 'q-500',
+          quote_option_id: 'opt-chosen',
+          user_id: 'u-1',
+          organization_id: null,
+          currency: 'NGN',
+          snapshot_total_minor: 520_000_000,
+          snapshot_lines: [
+            {
+              label: 'Machine',
+              line_type: 'product',
+              amount_minor: 500_000_000,
+              currency: 'NGN',
+              pricing_kind: 'fixed',
+              notes: '',
+            },
+          ],
+          shipping_mode: 'sea',
+          delivery_city: 'Lagos',
+          delivery_address: null,
+          is_custom_production: false,
+          status: 'paid',
+          assigned_staff_id: null,
+          created_at: '2026-12-05T09:00:00Z',
+          updated_at: '2026-12-05T09:00:00Z',
+        },
+      ],
+      payments: [],
+      quoteOptions: [
+        {
+          id: 'opt-chosen',
+          quote_id: 'q-500',
+          label: 'Supplier B (Recommended)',
+          shipping_mode: 'sea',
+          currency: 'NGN',
+          total_minor: 520_000_000,
+          delivery_window_note: '',
+          is_selected: true,
+          created_at: '2026-12-05T08:30:00Z',
+          updated_at: '2026-12-05T08:30:00Z',
+        },
+        {
+          id: 'opt-alt-1',
+          quote_id: 'q-500',
+          label: 'Supplier A',
+          shipping_mode: 'sea',
+          currency: 'NGN',
+          total_minor: 580_000_000,
+          delivery_window_note: '',
+          is_selected: false,
+          created_at: '2026-12-05T08:30:00Z',
+          updated_at: '2026-12-05T08:30:00Z',
+        },
+        {
+          id: 'opt-alt-2',
+          quote_id: 'q-500',
+          label: 'Supplier C (Inflated)',
+          shipping_mode: 'air',
+          currency: 'NGN',
+          total_minor: 950_000_000,
+          delivery_window_note: '',
+          is_selected: false,
+          created_at: '2026-12-05T08:30:00Z',
+          updated_at: '2026-12-05T08:30:00Z',
+        },
+        {
+          id: 'opt-alt-3',
+          quote_id: 'q-500',
+          label: 'Supplier D',
+          shipping_mode: 'sea',
+          currency: 'NGN',
+          total_minor: 600_000_000,
+          delivery_window_note: '',
+          is_selected: false,
+          created_at: '2026-12-05T08:30:00Z',
+          updated_at: '2026-12-05T08:30:00Z',
+        },
+      ],
+    });
+
+    // Verified savings stays 0 (never negative) despite buyer's unrealistic guess
+    expect(metrics.savingsVsTarget[0]?.verifiedSavingsMinor).toBe(0);
+    expect(metrics.savingsVsTarget[0]?.ordersAboveInitialEstimate).toBe(1);
+
+    // Median of alternatives [580M, 600M, 950M] is 600M (not inflated 950M!) -> 600M - 520M = 80M saved
+    expect(metrics.competitiveQuoteSavings).toEqual([
+      {
+        currency: 'NGN',
+        savedVsMedianMinor: 80_000_000,
+        comparedOrders: 1,
+      },
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import type {
   OrderRow,
   PaymentRow,
+  QuoteOptionRow,
   RequestItemRow,
   RequestRow,
   SupplierQuoteCostRow,
@@ -17,7 +18,16 @@ export interface CurrencySavings {
   targetTotalMinor: number;
   actualProductMinor: number;
   savedMinor: number;
+  verifiedSavingsMinor: number;
+  ordersBeatingTarget: number;
+  ordersAboveInitialEstimate: number;
   matchedOrders: number;
+}
+
+export interface CompetitiveQuoteSavings {
+  currency: string;
+  savedVsMedianMinor: number;
+  comparedOrders: number;
 }
 
 export interface CategorySpendEntry {
@@ -44,6 +54,7 @@ export interface ProcurementMetrics {
   confirmedSpend: CurrencyAmount[];
   committedOrderValue: CurrencyAmount[];
   savingsVsTarget: CurrencySavings[];
+  competitiveQuoteSavings: CompetitiveQuoteSavings[];
   spendByCategory: CategorySpendEntry[];
   logistics: LogisticsStageSnapshot;
 }
@@ -66,13 +77,22 @@ function mapToSortedCurrencies(record: Map<string, number>): CurrencyAmount[] {
     .sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
+function computeMedian(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
 export function computeProcurementMetrics(input: {
   requests: RequestRow[];
   requestItems: RequestItemRow[];
   orders: OrderRow[];
   payments: PaymentRow[];
+  quoteOptions?: QuoteOptionRow[];
 }): ProcurementMetrics {
-  const { requests, requestItems, orders, payments } = input;
+  const { requests, requestItems, orders, payments, quoteOptions = [] } = input;
   const requestById = new Map<string, RequestRow>();
   for (const r of requests) requestById.set(r.id, r);
 
@@ -100,6 +120,14 @@ export function computeProcurementMetrics(input: {
   const committedByCurrency = new Map<string, number>();
   const categoryMap = new Map<string, CategorySpendEntry>();
   const savingsMap = new Map<string, CurrencySavings>();
+  const competitiveMap = new Map<string, CompetitiveQuoteSavings>();
+
+  const optionsByQuoteId = new Map<string, QuoteOptionRow[]>();
+  for (const opt of quoteOptions) {
+    const list = optionsByQuoteId.get(opt.quote_id) ?? [];
+    list.push(opt);
+    optionsByQuoteId.set(opt.quote_id, list);
+  }
   const logistics: LogisticsStageSnapshot = {
     awaitingPayment: 0,
     inProductionOrPurchase: 0,
@@ -183,13 +211,43 @@ export function computeProcurementMetrics(input: {
           targetTotalMinor: 0,
           actualProductMinor: 0,
           savedMinor: 0,
+          verifiedSavingsMinor: 0,
+          ordersBeatingTarget: 0,
+          ordersAboveInitialEstimate: 0,
           matchedOrders: 0,
         };
+        const delta = targetMinor - productLinesMinor;
         cur.targetTotalMinor += targetMinor;
         cur.actualProductMinor += productLinesMinor;
-        cur.savedMinor += targetMinor - productLinesMinor;
+        cur.savedMinor += delta;
+        if (delta > 0) {
+          cur.verifiedSavingsMinor += delta;
+          cur.ordersBeatingTarget += 1;
+        } else if (delta < 0) {
+          cur.ordersAboveInitialEstimate += 1;
+        }
         cur.matchedOrders += 1;
         savingsMap.set(ord.currency, cur);
+      }
+    }
+
+    // CIPS Level-3 Cost Avoidance: compare chosen option vs MEDIAN alternative quote option in same currency
+    const quoteOpts = optionsByQuoteId.get(ord.quote_id) ?? [];
+    const altTotals = quoteOpts
+      .filter((o) => o.id !== ord.quote_option_id && o.currency === ord.currency && o.total_minor > 0)
+      .map((o) => o.total_minor);
+    if (altTotals.length > 0) {
+      const medianAlt = computeMedian(altTotals);
+      const avoided = medianAlt - ord.snapshot_total_minor;
+      if (avoided > 0) {
+        const comp = competitiveMap.get(ord.currency) ?? {
+          currency: ord.currency,
+          savedVsMedianMinor: 0,
+          comparedOrders: 0,
+        };
+        comp.savedVsMedianMinor += avoided;
+        comp.comparedOrders += 1;
+        competitiveMap.set(ord.currency, comp);
       }
     }
   }
@@ -205,6 +263,9 @@ export function computeProcurementMetrics(input: {
     confirmedSpend: mapToSortedCurrencies(confirmedByCurrency),
     committedOrderValue: mapToSortedCurrencies(committedByCurrency),
     savingsVsTarget: Array.from(savingsMap.values()).sort((a, b) =>
+      a.currency.localeCompare(b.currency)
+    ),
+    competitiveQuoteSavings: Array.from(competitiveMap.values()).sort((a, b) =>
       a.currency.localeCompare(b.currency)
     ),
     spendByCategory: Array.from(categoryMap.values()).sort((a, b) => b.totalMinor - a.totalMinor),
