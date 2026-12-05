@@ -24,10 +24,6 @@ export const Hero: React.FC<HeroProps> = ({ onStartRequest }) => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Immediate above-the-fold paint */}
           <div className="lg:col-span-7 space-y-6 text-left">
-            <p className="text-xs font-bold uppercase tracking-wider text-accent">
-              BesideShop by BesideBanq
-            </p>
-
             <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold text-ink tracking-tight leading-[1.1]">
               Tell us what you need.
               <br className="hidden sm:inline" /> We help you source it here.

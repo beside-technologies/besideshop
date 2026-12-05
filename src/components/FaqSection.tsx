@@ -44,7 +44,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ headingAs = 'h2' }) => {
     {
       id: 'contact',
       q: 'How can I contact the BesideShop team?',
-      a: 'BesideShop is part of BesideBanq. You can reach our sourcing team directly at sales@besideshop.org with your product brief or order questions.',
+      a: 'BesideShop is a product of the BesideBanq group. You can reach our sourcing team directly at sales@besideshop.org with your product brief or order questions.',
     },
   ];
 

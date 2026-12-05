@@ -19,14 +19,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     >
       <div className="p-6 sm:p-8 space-y-5">
         <div className="space-y-1.5 pr-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-            BesideShop by BesideBanq
-          </p>
           <h3 id="auth-modal-title" className="text-2xl font-bold text-ink tracking-tight">
             Customer Portal Sign In
           </h3>
           <p className="text-sm text-ink-muted leading-relaxed">
-            Verified 6-digit email code sign-in is being wired to Supabase Auth and Resend in Phase 5.
+            Sign in with a verified 6-digit email code or your password to submit and track sourcing requests.
           </p>
         </div>
 

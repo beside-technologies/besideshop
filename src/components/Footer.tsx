@@ -18,13 +18,13 @@ export const Footer: React.FC<FooterProps> = ({
     <footer className="bg-inverse-bg text-inverse-ink border-t border-inverse-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-inverse-border">
-          {/* Brand & Parent Company */}
+          {/* Brand & Summary */}
           <div className="lg:col-span-4 space-y-4">
             <Link to="/" className="inline-block rounded-xl" aria-label="BesideShop Home">
               <BrandLogo variant="dark" className="h-9 w-auto" />
             </Link>
             <p className="text-sm text-inverse-muted leading-relaxed max-w-sm">
-              Managed international sourcing from {SOURCING_COUNTRIES_TEXT} to Nigeria for businesses and individuals. Part of BesideBanq.
+              Managed international sourcing from {SOURCING_COUNTRIES_TEXT} to Nigeria for businesses and individuals.
             </p>
             <div className="pt-1">
               <button
@@ -138,7 +138,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Bottom Legal Bar */}
         <div className="pt-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-inverse-muted">
           <div>
-            &copy; {new Date().getFullYear()} BesideShop. Part of the same company as BesideBanq. All rights reserved.
+            &copy; {new Date().getFullYear()} BesideShop, a product of the BesideBanq group. All rights reserved.
           </div>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">

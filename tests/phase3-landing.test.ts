@@ -47,7 +47,11 @@ describe('Phase 3 landing page structure and copy standards', () => {
 
     const hero = fs.readFileSync(path.join(ROOT, 'src/components/Hero.tsx'), 'utf-8');
     expect(hero).toContain('See what you can source');
+    expect(hero).not.toMatch(/BesideShop by BesideBanq/i);
     expect(hero).not.toMatch(/\bbuy\b/i);
+
+    const footer = fs.readFileSync(path.join(ROOT, 'src/components/Footer.tsx'), 'utf-8');
+    expect(footer).toContain('BesideShop, a product of the BesideBanq group.');
 
     const goods = fs.readFileSync(path.join(ROOT, 'src/components/ProductCatalog.tsx'), 'utf-8');
     expect(goods).toContain('What you can source');
