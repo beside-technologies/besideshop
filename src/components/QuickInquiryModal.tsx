@@ -170,7 +170,7 @@ export const QuickInquiryModal: React.FC<QuickInquiryModalProps> = ({
           </div>
 
           <p className="text-xs text-ink-muted leading-relaxed">
-            Need to source multiple items, upload an Excel/CSV list, or attach reference photos and PDF specs? Sign in to the customer portal using your email address.
+            Sign in or create an account later with <strong className="text-ink">{email}</strong> and you can import this inquiry directly onto your dashboard in one click to attach Excel/CSV files, photos, or PDF specs and track quotes online.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">

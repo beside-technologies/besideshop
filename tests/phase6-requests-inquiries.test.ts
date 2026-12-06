@@ -385,6 +385,44 @@ describe('Phase 6 RBAC, SQL migration security, Edge Functions, and UI wiring', 
     );
     expect(adminRequests).toContain('summarizeRequestItemsLabel');
     expect(adminRequests).toContain('Requested items');
+    expect(adminRequests).toContain("rpc('convert_public_inquiry_to_request'");
     expect(adminRequests).not.toContain('\u2014');
+  });
+
+  it('enforces verified-email customer claiming, anti-duplicate locking, and staff conversion in SQL migration 202612060001', () => {
+    const sql = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/202612060001_public_inquiry_claim_conversion.sql'),
+      'utf-8'
+    );
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS converted_request_id uuid');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS dismissed_by_user_id uuid');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.list_claimable_public_inquiries(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.claim_public_inquiry(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.dismiss_public_inquiry(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.convert_public_inquiry_to_request(');
+    expect(sql).toContain('u.email_confirmed_at');
+    expect(sql).toContain('v_confirmed_at IS NULL');
+    expect(sql).toContain('FOR UPDATE');
+    expect(sql).toContain("'public_inquiry'");
+    expect(sql).toContain("ARRAY['owner', 'admin', 'sourcing_agent']");
+    expect(sql).toContain('public.write_audit_log(');
+    expect(sql).not.toMatch(/GRANT\s+[^;]+\s+ON\s+public\.public_inquiries\s+TO\s+anon/i);
+    expect(sql).not.toContain('\u2014');
+
+    const banner = fs.readFileSync(
+      path.join(ROOT, 'src/components/portal/ClaimableInquiriesBanner.tsx'),
+      'utf-8'
+    );
+    expect(banner).toContain("rpc('list_claimable_public_inquiries')");
+    expect(banner).toContain("rpc('claim_public_inquiry'");
+    expect(banner).toContain("rpc('dismiss_public_inquiry'");
+    expect(banner).toContain('Import to my requests');
+    expect(banner).not.toContain('\u2014');
+
+    const workspace = fs.readFileSync(
+      path.join(ROOT, 'src/pages/app/AppWorkspacePages.tsx'),
+      'utf-8'
+    );
+    expect(workspace).toContain('<ClaimableInquiriesBanner />');
   });
 });

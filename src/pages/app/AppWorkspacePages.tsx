@@ -22,6 +22,7 @@ import {
   User,
 } from 'lucide-react';
 import { RequestsPage, ProcurementRequest } from '../../components/portal/RequestsPage.tsx';
+import { ClaimableInquiriesBanner } from '../../components/portal/ClaimableInquiriesBanner.tsx';
 import { RequestDetailPage, RequestDetailData } from '../../components/portal/RequestDetailPage.tsx';
 import { RequestFormWizard } from '../../components/portal/NewRequestModal.tsx';
 import { OrderPaymentPanel } from '../../components/portal/OrderPaymentPanel.tsx';
@@ -206,6 +207,8 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
+      <ClaimableInquiriesBanner />
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-surface rounded-xl border border-line p-5 space-y-1">
           <span className="text-xs text-ink-muted font-semibold">Open requests</span>
@@ -318,20 +321,23 @@ export const RequestsRoutePage: React.FC = () => {
   });
 
   return (
-    <RequestsPage
-      requests={requestsQuery.data ?? []}
-      loading={requestsQuery.isLoading}
-      errorMessage={
-        requestsQuery.isError
-          ? requestsQuery.error instanceof Error
-            ? requestsQuery.error.message
-            : 'Failed to load requests.'
-          : null
-      }
-      onRetry={() => void requestsQuery.refetch()}
-      onSelectRequest={(ref) => navigate(`/app/requests/${encodeURIComponent(ref)}`)}
-      onNewRequest={() => navigate('/app/requests/new')}
-    />
+    <div className="space-y-6">
+      <ClaimableInquiriesBanner />
+      <RequestsPage
+        requests={requestsQuery.data ?? []}
+        loading={requestsQuery.isLoading}
+        errorMessage={
+          requestsQuery.isError
+            ? requestsQuery.error instanceof Error
+              ? requestsQuery.error.message
+              : 'Failed to load requests.'
+            : null
+        }
+        onRetry={() => void requestsQuery.refetch()}
+        onSelectRequest={(ref) => navigate(`/app/requests/${encodeURIComponent(ref)}`)}
+        onNewRequest={() => navigate('/app/requests/new')}
+      />
+    </div>
   );
 };
 

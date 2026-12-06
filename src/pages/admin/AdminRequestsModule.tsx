@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ArrowRight,
   Building2,
   CheckCircle2,
   ChevronRight,
@@ -78,13 +79,15 @@ export const AdminQueuePage: React.FC = () => {
   const [editInquiryAssignee, setEditInquiryAssignee] = useState<string>('');
   const [editInquiryNotes, setEditInquiryNotes] = useState('');
   const [savingInquiry, setSavingInquiry] = useState(false);
+  const [convertingInquiryId, setConvertingInquiryId] = useState<string | null>(null);
   const [inquiryFeedback, setInquiryFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
+    requestReference?: string;
   } | null>(null);
 
-  const canUpdateInquiries =
-    hasAdminPermission(staffRole, 'requests:manage') || staffRole === 'support';
+  const canConvertInquiries = hasAdminPermission(staffRole, 'requests:manage');
+  const canUpdateInquiries = canConvertInquiries || staffRole === 'support';
 
   const requestsQuery = useQuery({
     queryKey: ['admin-requests'],
@@ -111,8 +114,12 @@ export const AdminQueuePage: React.FC = () => {
       }
 
       const profileById = new Map<string, Pick<ProfileRow, 'id' | 'full_name' | 'email' | 'phone' | 'account_type'>>();
+      const profileByEmail = new Map<string, Pick<ProfileRow, 'id' | 'full_name' | 'email' | 'phone' | 'account_type'>>();
       for (const p of (profileRows as ProfileRow[]) ?? []) {
         profileById.set(p.id, p);
+        if (p.email) {
+          profileByEmail.set(p.email.trim().toLowerCase(), p);
+        }
       }
 
       return {
@@ -120,11 +127,15 @@ export const AdminQueuePage: React.FC = () => {
         staffList: (staffRows as StaffRow[]) ?? [],
         staffById,
         profileById,
+        profileByEmail,
       };
     },
   });
 
-  const inquiriesQuery = useQuery<PublicInquiryRow[]>({
+  const inquiriesQuery = useQuery<{
+    inquiries: PublicInquiryRow[];
+    convertedRefById: Map<string, string>;
+  }>({
     queryKey: ['admin-public-inquiries'],
     queryFn: async () => {
       const supabase = getSupabaseClient();
@@ -137,7 +148,28 @@ export const AdminQueuePage: React.FC = () => {
         .limit(200);
 
       if (error) throw new Error(error.message);
-      return (data as PublicInquiryRow[]) ?? [];
+      const rows = (data as PublicInquiryRow[]) ?? [];
+      const convertedIds = Array.from(
+        new Set(
+          rows
+            .map((r) => r.converted_request_id)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        )
+      );
+
+      const convertedRefById = new Map<string, string>();
+      if (convertedIds.length > 0) {
+        const { data: linkedRequests } = await supabase
+          .from('requests')
+          .select('id, reference')
+          .in('id', convertedIds);
+
+        for (const lr of (linkedRequests as Array<{ id: string; reference: string }>) ?? []) {
+          convertedRefById.set(lr.id, lr.reference);
+        }
+      }
+
+      return { inquiries: rows, convertedRefById };
     },
   });
 
@@ -145,7 +177,9 @@ export const AdminQueuePage: React.FC = () => {
   const staffList = requestsQuery.data?.staffList ?? [];
   const staffById = requestsQuery.data?.staffById ?? new Map();
   const profileById = requestsQuery.data?.profileById ?? new Map();
-  const inquiries = inquiriesQuery.data ?? [];
+  const profileByEmail = requestsQuery.data?.profileByEmail ?? new Map();
+  const inquiries = inquiriesQuery.data?.inquiries ?? [];
+  const convertedRefById = inquiriesQuery.data?.convertedRefById ?? new Map();
 
   const q = searchTerm.trim().toLowerCase();
 
@@ -223,6 +257,53 @@ export const AdminQueuePage: React.FC = () => {
       });
     } finally {
       setSavingInquiry(false);
+    }
+  };
+
+  const handleConvertInquiry = async (inq: PublicInquiryRow) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setExpandedInquiryId(inq.id);
+    setEditInquiryStatus(inq.status);
+    setEditInquiryAssignee(inq.assigned_staff_id ?? '');
+    setEditInquiryNotes(inq.internal_notes ?? '');
+    setConvertingInquiryId(inq.id);
+    setInquiryFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('convert_public_inquiry_to_request', {
+        p_inquiry_id: inq.id,
+      });
+
+      if (error) {
+        setInquiryFeedback({ type: 'error', message: error.message });
+        return;
+      }
+
+      const row = Array.isArray(data) ? data[0] : data;
+      const requestRef = row?.reference as string | undefined;
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-requests'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-public-inquiries'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-audit-log'] }),
+      ]);
+
+      setEditInquiryStatus('converted');
+      setInquiryFeedback({
+        type: 'success',
+        message: requestRef
+          ? `Converted ${inq.reference} into customer request ${requestRef}.`
+          : `Converted ${inq.reference} into a customer portal request.`,
+        requestReference: requestRef,
+      });
+    } catch (err) {
+      setInquiryFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Unable to convert this website inquiry.',
+      });
+    } finally {
+      setConvertingInquiryId(null);
     }
   };
 
@@ -553,6 +634,11 @@ export const AdminQueuePage: React.FC = () => {
                 const assignee = inq.assigned_staff_id
                   ? staffById.get(inq.assigned_staff_id)
                   : null;
+                const linkedRequestRef = inq.converted_request_id
+                  ? convertedRefById.get(inq.converted_request_id) ?? null
+                  : null;
+                const matchingCustomerProfile = profileByEmail.get(inq.email.trim().toLowerCase()) ?? null;
+                const isConverting = convertingInquiryId === inq.id;
 
                 return (
                   <div
@@ -569,6 +655,15 @@ export const AdminQueuePage: React.FC = () => {
                           <span className="text-[11px] font-semibold text-ink-muted">
                             {inq.source === 'contact_page' ? 'Contact page' : 'Quick inquiry'}
                           </span>
+                          {linkedRequestRef ? (
+                            <span className="px-2 py-0.5 rounded-full bg-tint text-accent font-mono text-[11px] font-bold">
+                              Linked: {linkedRequestRef}
+                            </span>
+                          ) : matchingCustomerProfile ? (
+                            <span className="px-2 py-0.5 rounded-full status-info border text-[11px] font-semibold">
+                              Portal account exists
+                            </span>
+                          ) : null}
                         </div>
 
                         <div className="text-base font-bold text-ink">{inq.product_name}</div>
@@ -621,7 +716,43 @@ export const AdminQueuePage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                        {linkedRequestRef ? (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            onClick={() =>
+                              navigate(`/admin/requests/${encodeURIComponent(linkedRequestRef)}`)
+                            }
+                            className="min-h-[38px] text-xs px-3.5 py-2"
+                          >
+                            <span>Open {linkedRequestRef}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Button>
+                        ) : (
+                          canConvertInquiries &&
+                          matchingCustomerProfile && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={isConverting || savingInquiry}
+                              onClick={() => void handleConvertInquiry(inq)}
+                              className="min-h-[38px] text-xs px-3.5 py-2"
+                            >
+                              {isConverting ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>Converting...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                  <span>Convert to Request</span>
+                                </>
+                              )}
+                            </Button>
+                          )
+                        )}
                         <Button
                           type="button"
                           variant="secondary"
@@ -710,31 +841,92 @@ export const AdminQueuePage: React.FC = () => {
                                   inquiryFeedback.type === 'error'
                                     ? 'status-danger'
                                     : 'status-success'
-                                } rounded-xl border px-3.5 py-2.5 text-xs`}
+                                } rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2`}
                               >
-                                {inquiryFeedback.message}
+                                <span>{inquiryFeedback.message}</span>
+                                {inquiryFeedback.requestReference && (
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    className="min-h-[32px] text-xs px-3 py-1"
+                                    onClick={() =>
+                                      navigate(
+                                        `/admin/requests/${encodeURIComponent(
+                                          inquiryFeedback.requestReference!
+                                        )}`
+                                      )
+                                    }
+                                  >
+                                    <span>Open {inquiryFeedback.requestReference}</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                  </Button>
+                                )}
                               </div>
                             )}
 
-                            <div className="flex justify-end">
-                              <Button
-                                type="button"
-                                variant="primary"
-                                disabled={savingInquiry}
-                                onClick={() => void handleSaveInquiry(inq)}
-                              >
-                                {savingInquiry ? (
-                                  <>
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                    <span>Saving...</span>
-                                  </>
+                            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                              <div className="text-xs text-ink-muted">
+                                {linkedRequestRef ? (
+                                  <span>
+                                    Linked to customer request{' '}
+                                    <strong className="font-mono text-ink">{linkedRequestRef}</strong>.
+                                  </span>
+                                ) : matchingCustomerProfile ? (
+                                  <span>
+                                    Portal account found for{' '}
+                                    <strong className="text-ink">
+                                      {matchingCustomerProfile.full_name || matchingCustomerProfile.email}
+                                    </strong>
+                                    . You can convert this into a quotable portal request.
+                                  </span>
                                 ) : (
-                                  <>
-                                    <CheckCircle2 className="w-4 h-4" />
-                                    <span>Save inquiry update</span>
-                                  </>
+                                  <span>
+                                    Visitor has not registered yet. Once they sign in with{' '}
+                                    <span className="font-mono text-ink">{inq.email}</span>, they will see a one-click banner to import this inquiry.
+                                  </span>
                                 )}
-                              </Button>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {!linkedRequestRef && canConvertInquiries && (
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={isConverting || savingInquiry}
+                                    onClick={() => void handleConvertInquiry(inq)}
+                                  >
+                                    {isConverting ? (
+                                      <>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        <span>Converting...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <ArrowRight className="w-4 h-4" />
+                                        <span>Convert to Request</span>
+                                      </>
+                                    )}
+                                  </Button>
+                                )}
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  disabled={savingInquiry || isConverting}
+                                  onClick={() => void handleSaveInquiry(inq)}
+                                >
+                                  {savingInquiry ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 animate-spin" />
+                                      <span>Saving...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle2 className="w-4 h-4" />
+                                      <span>Save inquiry update</span>
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
                             </div>
                           </>
                         ) : (

@@ -260,6 +260,8 @@ export function formatSpecLabel(key: string): string {
     spreadsheet_files: 'Attached spreadsheet(s)',
     detected_csv_rows: 'Detected CSV rows',
     reorder_from_order: 'Reordered from',
+    converted_from_inquiry: 'Imported from website inquiry',
+    original_quantity_text: 'Original quantity text',
   };
   return map[key] || key.replace(/_/g, ' ');
 }

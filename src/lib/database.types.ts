@@ -246,8 +246,27 @@ export interface PublicInquiryRow {
   status: PublicInquiryStatus;
   assigned_staff_id: string | null;
   internal_notes: string;
+  converted_request_id?: string | null;
+  converted_by_user_id?: string | null;
+  converted_at?: string | null;
+  dismissed_by_user_id?: string | null;
+  dismissed_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ClaimablePublicInquiryRow {
+  id: string;
+  reference: string;
+  source: 'quick_modal' | 'contact_page';
+  category: string;
+  product_name: string;
+  quantity_text: string;
+  delivery_city: string;
+  preferred_country: string | null;
+  notes: string;
+  status: PublicInquiryStatus;
+  created_at: string;
 }
 
 export interface SupplierRow {
