@@ -229,6 +229,27 @@ describe('Phase 15 automated lifecycle emails and 12-hour chat reminders', () =>
     );
     expect(guide).toContain('Admin & Owner Playbook');
     expect(guide).toContain('STAFF_ROLE_DEFINITIONS');
+    expect(guide).toContain('AdminGuideSimulator');
     expect(guide).not.toContain('\u2014');
+
+    const sims = fs.readFileSync(
+      path.join(ROOT, 'src/pages/admin/AdminGuideSimulators.tsx'),
+      'utf-8'
+    );
+    for (const simId of [
+      'requests-inquiries',
+      'quotes-margins',
+      'payments-receipts',
+      'invoices-nrs-tax',
+      'orders-milestones-tracking',
+      'samples-qc-videos',
+      'chat-video-clips',
+      'suppliers-vault',
+      'kyb-verification',
+      'pricing-analytics-staff-audit',
+    ]) {
+      expect(sims).toContain(`'${simId}'`);
+    }
+    expect(sims).not.toContain('\u2014');
   });
 });

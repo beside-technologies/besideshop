@@ -1,0 +1,1427 @@
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  BarChart3,
+  Camera,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  KeyRound,
+  Landmark,
+  Lock,
+  Monitor,
+  Paperclip,
+  Play,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Tablet,
+  Truck,
+  Upload,
+  UserPlus,
+  Video,
+} from 'lucide-react';
+import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
+
+export type PreviewViewport = 'auto' | 'desktop' | 'tablet' | 'mobile';
+
+export type GuideSimulatorId =
+  | 'requests-inquiries'
+  | 'quotes-margins'
+  | 'payments-receipts'
+  | 'invoices-nrs-tax'
+  | 'orders-milestones-tracking'
+  | 'samples-qc-videos'
+  | 'chat-video-clips'
+  | 'suppliers-vault'
+  | 'kyb-verification'
+  | 'pricing-analytics-staff-audit';
+
+interface AdminGuideSimulatorProps {
+  id: GuideSimulatorId;
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (stepIndex: number) => void;
+}
+
+const DeviceFrame: React.FC<{
+  viewport: PreviewViewport;
+  routeLabel: string;
+  onReset?: () => void;
+  showReset?: boolean;
+  children: React.ReactNode;
+}> = ({ viewport, routeLabel, onReset, showReset = false, children }) => {
+  const widthClass =
+    viewport === 'mobile'
+      ? 'max-w-[336px] mx-auto'
+      : viewport === 'tablet'
+      ? 'max-w-[540px] mx-auto'
+      : 'w-full';
+
+  const isCompactMode = viewport === 'mobile';
+
+  return (
+    <div className={`${widthClass} transition-all duration-200`}>
+      <div
+        className={`rounded-2xl border-2 border-line-strong bg-surface overflow-hidden shadow-sm ${
+          isCompactMode ? 'rounded-[26px]' : 'rounded-2xl'
+        }`}
+      >
+        {/* Adaptive Chrome: Desktop Browser Bar on PC/Tablet, Mobile Admin Bar on Phone */}
+        {isCompactMode ? (
+          <div className="bg-surface border-b border-line px-3.5 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Smartphone className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+              <span className="font-mono text-[10px] font-bold text-ink truncate">
+                {routeLabel}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {showReset && onReset && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-accent hover:underline"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+              <span className="px-1.5 py-0.5 rounded bg-tint text-accent text-[9px] font-bold">
+                Sandbox
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-surface-soft border-b border-line px-3.5 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="hidden sm:flex items-center gap-1" aria-hidden="true">
+                <span className="w-2.5 h-2.5 rounded-full bg-line-strong" />
+                <span className="w-2.5 h-2.5 rounded-full bg-line-strong" />
+                <span className="w-2.5 h-2.5 rounded-full bg-line-strong" />
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-surface border border-line font-mono text-[10.5px] font-semibold text-ink truncate">
+                {viewport === 'tablet' ? (
+                  <Tablet className="w-3 h-3 text-accent flex-shrink-0" />
+                ) : (
+                  <Monitor className="w-3 h-3 text-accent flex-shrink-0" />
+                )}
+                <span className="truncate">besideshop.org{routeLabel}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {showReset && onReset && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset demo</span>
+                </button>
+              )}
+              <span className="px-2 py-0.5 rounded-full bg-tint text-accent text-[10px] font-bold">
+                Interactive preview
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Simulated Admin Workspace Body */}
+        <div
+          className={`bg-surface-soft ${
+            isCompactMode ? 'p-3' : 'p-3.5 sm:p-4'
+          } space-y-3 text-xs`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+function ringFor(active: boolean): string {
+  return active ? 'ring-2 ring-brand border-brand' : 'border-line';
+}
+
+/* 1. REQUEST QUEUE & WEBSITE INQUIRIES */
+const RequestsInquiriesSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [tab, setTab] = useState<'requests' | 'inquiries'>('requests');
+  const [reqStatus, setReqStatus] = useState<'submitted' | 'sourcing'>('submitted');
+  const [assignee, setAssignee] = useState('Unassigned');
+  const [sheetDownloaded, setSheetDownloaded] = useState(false);
+  const [inqStatus, setInqStatus] = useState<'new' | 'contacted' | 'converted'>('new');
+  const [convertedRef, setConvertedRef] = useState<string | null>(null);
+
+  const effectiveTab = activeStep >= 3 ? 'inquiries' : tab;
+  const dirty =
+    reqStatus !== 'submitted' ||
+    assignee !== 'Unassigned' ||
+    sheetDownloaded ||
+    inqStatus !== 'new' ||
+    convertedRef !== null;
+
+  const reset = () => {
+    setTab('requests');
+    setReqStatus('submitted');
+    setAssignee('Unassigned');
+    setSheetDownloaded(false);
+    setInqStatus('new');
+    setConvertedRef(null);
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin"
+      showReset={dirty}
+      onReset={reset}
+    >
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-xl bg-surface p-1 border border-line">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('requests');
+              onStepHint?.(0);
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+              effectiveTab === 'requests'
+                ? 'bg-brand text-brand-ink'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Customer Requests (4)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('inquiries');
+              onStepHint?.(3);
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+              effectiveTab === 'inquiries'
+                ? 'bg-brand text-brand-ink'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Website Inquiries (2)
+          </button>
+        </div>
+      </div>
+
+      {effectiveTab === 'requests' ? (
+        <div className="space-y-2.5">
+          {/* Request Row + Multi-item & Excel download */}
+          <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono font-bold text-ink">BS-REQ-100048</span>
+                <span className="text-ink-muted">| Solar & Power</span>
+              </div>
+              <StatusBadge
+                tone={reqStatus === 'sourcing' ? 'info' : 'neutral'}
+                label={reqStatus === 'sourcing' ? 'Sourcing' : 'Submitted'}
+              />
+            </div>
+            <div className="font-bold text-ink text-xs sm:text-sm">
+              5kVA Hybrid Inverter + 2 more items
+            </div>
+            <div className="text-[11px] text-ink-muted">
+              3 items (90 total) | Lagos | Assigned: <strong className="text-ink">{assignee}</strong>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-ink">
+                <FileSpreadsheet className="w-3.5 h-3.5 text-accent" />
+                <span className="font-semibold">Q2_Solar_Restock.xlsx</span>
+                <span className="px-1.5 py-0.5 rounded bg-tint text-accent text-[9.5px] font-bold">
+                  Spreadsheet
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetDownloaded(true);
+                  onStepHint?.(1);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-line-strong bg-surface-soft hover:bg-surface-subtle text-[11px] font-bold text-ink"
+              >
+                <Download className="w-3 h-3" />
+                <span>{sheetDownloaded ? 'Signed link opened' : 'Download'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Staff Triage Bar */}
+          <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 2)}`}>
+            <div className="text-[11px] font-bold text-ink">Staff triage & assignment</div>
+            <div className={`grid gap-2 ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              <select
+                aria-label="Simulated request status"
+                value={reqStatus}
+                onChange={(e) => {
+                  setReqStatus(e.target.value as 'submitted' | 'sourcing');
+                  onStepHint?.(2);
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-bg text-ink text-[11px] font-semibold"
+              >
+                <option value="submitted">Submitted</option>
+                <option value="sourcing">Sourcing (notifies customer)</option>
+              </select>
+              <select
+                aria-label="Simulated assignee"
+                value={assignee}
+                onChange={(e) => {
+                  setAssignee(e.target.value);
+                  onStepHint?.(2);
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-bg text-ink text-[11px] font-semibold"
+              >
+                <option value="Unassigned">Unassigned</option>
+                <option value="Tunde A. (Sourcing Agent)">Tunde A. (Sourcing Agent)</option>
+                <option value="Chiamaka O. (Admin)">Chiamaka O. (Admin)</option>
+              </select>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10.5px] text-ink-muted">
+                {reqStatus === 'sourcing'
+                  ? 'Customer notified: Sourcing started.'
+                  : 'Move to Sourcing to notify customer.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setReqStatus('sourcing');
+                  setAssignee('Tunde A. (Sourcing Agent)');
+                  onStepHint?.(2);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+              >
+                Save triage
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {/* Website Inquiry Card with 1-Click Convert */}
+          <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 3 || activeStep === 4)}`}>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono font-bold text-ink">BS-INQ-100019</span>
+                <StatusBadge
+                  tone={
+                    inqStatus === 'converted'
+                      ? 'success'
+                      : inqStatus === 'contacted'
+                      ? 'info'
+                      : 'warning'
+                  }
+                  label={
+                    inqStatus === 'converted'
+                      ? 'Converted'
+                      : inqStatus === 'contacted'
+                      ? 'Contacted'
+                      : 'New'
+                  }
+                />
+                {convertedRef ? (
+                  <span className="px-2 py-0.5 rounded-full bg-tint text-accent font-mono text-[10px] font-bold">
+                    Linked: {convertedRef}
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full status-info border text-[10px] font-semibold">
+                    Portal account exists
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="font-bold text-ink">Automatic Toilet Roll Machine</div>
+            <div className="text-[11px] text-ink-muted">
+              Adaobi N. | adaobi@company.ng | Qty: 2 machines | Lagos
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line">
+              {inqStatus === 'new' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInqStatus('contacted');
+                    onStepHint?.(3);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface-soft text-[11px] font-bold text-ink"
+                >
+                  Mark Contacted
+                </button>
+              )}
+              {!convertedRef ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInqStatus('converted');
+                    setConvertedRef('BS-REQ-100049');
+                    onStepHint?.(4);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+                >
+                  <ArrowRight className="w-3 h-3" />
+                  <span>Convert to Request</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg status-success border text-[11px] font-bold">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Open {convertedRef} in Quote Builder</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </DeviceFrame>
+  );
+};
+
+/* 2. WRITTEN QUOTES & HIDDEN SUPPLIER COSTS */
+const QuotesMarginsSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [showSupplierCost, setShowSupplierCost] = useState(true);
+  const [customProd, setCustomProd] = useState(false);
+  const [quoteStatus, setQuoteStatus] = useState<'draft' | 'sent' | 'v2_draft'>('draft');
+
+  const dirty = customProd || quoteStatus !== 'draft' || !showSupplierCost;
+  const reset = () => {
+    setShowSupplierCost(true);
+    setCustomProd(false);
+    setQuoteStatus('draft');
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/requests/BS-REQ-100048"
+      showReset={dirty}
+      onReset={reset}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-ink">
+            Quote {quoteStatus === 'v2_draft' ? 'v2 (Draft)' : quoteStatus === 'sent' ? 'v1 (Locked)' : 'v1 (Draft)'}
+          </span>
+          <StatusBadge
+            tone={quoteStatus === 'sent' ? 'success' : 'warning'}
+            label={quoteStatus === 'sent' ? 'Sent & immutable' : 'Draft'}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowSupplierCost((v) => !v)}
+          className="text-[10.5px] font-bold text-accent hover:underline"
+        >
+          {showSupplierCost ? 'Hide internal cost' : 'Show internal cost'}
+        </button>
+      </div>
+
+      {/* Staff-Only Supplier Cost */}
+      {showSupplierCost && (
+        <div className={`bg-surface rounded-xl border p-3 space-y-1.5 ${ringFor(activeStep === 1)}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-ink">
+              <Lock className="w-3 h-3 text-accent" />
+              <span>Staff-only supplier cost (never shown to customer)</span>
+            </span>
+            <span className="font-mono font-bold text-ink">NGN 10,850,000</span>
+          </div>
+          <div className="text-[10.5px] text-ink-muted">
+            Guangzhou Solar Tech | FOB unit cost + domestic pickup | Est. margin: +12.4%
+          </div>
+        </div>
+      )}
+
+      {/* Air vs Sea Options */}
+      <div className={`grid gap-2 ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-2'} ${ringFor(activeStep === 2)} rounded-xl`}>
+        <div className="bg-surface rounded-xl border border-line p-3 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-ink">Air Freight</span>
+            <span className="font-mono text-[10px] text-ink-muted">7 to 12 days</span>
+          </div>
+          <div className="flex justify-between text-[10.5px]">
+            <span className="text-ink-muted">Product + Fee (Fixed)</span>
+            <span className="font-mono text-ink">NGN 12,150,000</span>
+          </div>
+          <div className="flex justify-between text-[10.5px]">
+            <span className="text-ink-muted">Air & Clearing (Est.)</span>
+            <span className="font-mono text-ink">NGN 1,450,000</span>
+          </div>
+          <div className="pt-1 border-t border-line flex justify-between font-bold text-ink font-mono">
+            <span>Total</span>
+            <span>NGN 13,600,000</span>
+          </div>
+        </div>
+
+        <div className="bg-surface rounded-xl border border-line p-3 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-ink">Sea Freight</span>
+            <span className="font-mono text-[10px] text-ink-muted">35 to 45 days</span>
+          </div>
+          <div className="flex justify-between text-[10.5px]">
+            <span className="text-ink-muted">Product + Fee (Fixed)</span>
+            <span className="font-mono text-ink">NGN 12,150,000</span>
+          </div>
+          <div className="flex justify-between text-[10.5px]">
+            <span className="text-ink-muted">Sea & Clearing (Est.)</span>
+            <span className="font-mono text-ink">NGN 610,000</span>
+          </div>
+          <div className="pt-1 border-t border-line flex justify-between font-bold text-ink font-mono">
+            <span>Total</span>
+            <span>NGN 12,760,000</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Custom Production Toggle + Send / Create v2 */}
+      <div className={`bg-surface rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${ringFor(activeStep === 3 || activeStep === 4)}`}>
+        <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-ink cursor-pointer">
+          <input
+            type="checkbox"
+            checked={customProd}
+            disabled={quoteStatus === 'sent'}
+            onChange={(e) => setCustomProd(e.target.checked)}
+            className="w-3.5 h-3.5 accent-[#2A238C]"
+          />
+          <span>Custom production (enables sample rounds)</span>
+        </label>
+
+        {quoteStatus !== 'sent' ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuoteStatus('sent');
+              onStepHint?.(3);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            <Send className="w-3 h-3" />
+            <span>Send quote to customer</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setQuoteStatus('v2_draft');
+              onStepHint?.(4);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line-strong bg-surface-soft text-[11px] font-bold text-ink"
+          >
+            <span>Create v2 revision</span>
+          </button>
+        )}
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 3. PAYMENTS REVIEW & OWNER SETTLEMENT BANKS */
+const PaymentsReceiptsSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [proofState, setProofState] = useState<'pending' | 'confirmed' | 'rejected'>('pending');
+  const [bankDefault, setBankDefault] = useState<'ngn' | 'usd'>('ngn');
+
+  const dirty = proofState !== 'pending' || bankDefault !== 'ngn';
+  const reset = () => {
+    setProofState('pending');
+    setBankDefault('ngn');
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/payments"
+      showReset={dirty}
+      onReset={reset}
+    >
+      {/* Payment Proof Queue Item */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 1 || activeStep === 2)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="font-mono font-bold text-ink">BS-ORD-100021</span>
+            <span className="text-ink-muted"> | Transfer proof</span>
+          </div>
+          <StatusBadge
+            tone={
+              proofState === 'confirmed'
+                ? 'success'
+                : proofState === 'rejected'
+                ? 'danger'
+                : 'warning'
+            }
+            label={
+              proofState === 'confirmed'
+                ? 'Confirmed & Receipt issued'
+                : proofState === 'rejected'
+                ? 'Rejected (client alerted)'
+                : 'Awaiting Finance review'
+            }
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-surface-soft rounded-lg p-2.5 border border-line">
+          <div className="space-y-0.5">
+            <div className="font-mono font-bold text-ink">NGN 12,760,000</div>
+            <div className="text-ink-muted">Ref: NIP-98310442 | proof_transfer.pdf</div>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-surface text-ink font-semibold">
+            <FileText className="w-3 h-3 text-accent" />
+            <span>View proof</span>
+          </span>
+        </div>
+
+        {proofState === 'pending' ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setProofState('rejected');
+                onStepHint?.(2);
+              }}
+              className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface-soft text-[11px] font-bold text-ink"
+            >
+              Reject proof
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setProofState('confirmed');
+                onStepHint?.(2);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+            >
+              <CheckCircle2 className="w-3 h-3" />
+              <span>Confirm cleared funds</span>
+            </button>
+          </div>
+        ) : proofState === 'confirmed' ? (
+          <div className="status-success rounded-lg border px-2.5 py-2 text-[11px] font-semibold flex items-center justify-between gap-2">
+            <span>Order marked Paid. Official PDF Receipt issued.</span>
+            <span className="font-mono font-bold">BS-RCP-2026-014</span>
+          </div>
+        ) : (
+          <div className="status-danger rounded-lg border px-2.5 py-2 text-[11px] font-semibold">
+            Proof rejected with note. Client emailed to upload a clear transfer receipt.
+          </div>
+        )}
+      </div>
+
+      {/* Settlement Bank Accounts (Owner-only) */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 3)}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+            <Landmark className="w-3.5 h-3.5 text-accent" />
+            <span>Settlement bank accounts (Owner only)</span>
+          </span>
+        </div>
+        <div className={`grid gap-2 ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          <button
+            type="button"
+            onClick={() => setBankDefault('ngn')}
+            className={`text-left p-2.5 rounded-lg border text-[11px] ${
+              bankDefault === 'ngn' ? 'bg-tint border-brand' : 'bg-surface-soft border-line'
+            }`}
+          >
+            <div className="font-bold text-ink">NGN Corporate Account</div>
+            <div className="font-mono text-[10.5px] text-ink-muted">Settlement Bank (NGN) | ••••••0001</div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBankDefault('usd')}
+            className={`text-left p-2.5 rounded-lg border text-[11px] ${
+              bankDefault === 'usd' ? 'bg-tint border-brand' : 'bg-surface-soft border-line'
+            }`}
+          >
+            <div className="font-bold text-ink">USD Domiciliary Account</div>
+            <div className="font-mono text-[10.5px] text-ink-muted">Settlement Bank (USD) | ••••••0002</div>
+          </button>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 4. NRS TAX PROFILE, INVOICES & IRN CLEARANCE */
+const InvoicesNrsTaxSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [vatRate, setVatRate] = useState<'0' | '7.5'>('0');
+  const [irnRecorded, setIrnRecorded] = useState(false);
+
+  const dirty = vatRate !== '0' || irnRecorded;
+  const reset = () => {
+    setVatRate('0');
+    setIrnRecorded(false);
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/payments & /admin/orders/BS-ORD-100021"
+      showReset={dirty}
+      onReset={reset}
+    >
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-ink">NRS Company Tax Profile</span>
+          <div className="inline-flex rounded-lg bg-surface-soft p-0.5 border border-line">
+            <button
+              type="button"
+              onClick={() => {
+                setVatRate('0');
+                onStepHint?.(1);
+              }}
+              className={`px-2 py-1 rounded text-[10.5px] font-bold ${
+                vatRate === '0' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
+              }`}
+            >
+              VAT 0%
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVatRate('7.5');
+                onStepHint?.(1);
+              }}
+              className={`px-2 py-1 rounded text-[10.5px] font-bold ${
+                vatRate === '7.5' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
+              }`}
+            >
+              VAT 7.5%
+            </button>
+          </div>
+        </div>
+
+        {/* Live PDF Header Preview */}
+        <div className="p-3 rounded-lg bg-surface-soft border border-line space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-ink tracking-wide">
+              {vatRate === '7.5' ? 'TAX INVOICE' : 'INVOICE'}
+            </span>
+            <span className="font-mono text-[10.5px] text-ink-muted">BS-INV-2026-014</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1 text-[10px] font-bold text-ink-muted border-b border-line pb-1">
+            <span>Description</span>
+            <span className="text-right">Qty</span>
+            <span className="text-right">Unit Price</span>
+            <span className="text-right">Amount</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1 text-[10.5px] text-ink font-mono">
+            <span className="font-sans truncate">Solar Bundle</span>
+            <span className="text-right">1</span>
+            <span className="text-right">12,760,000</span>
+            <span className="text-right">12,760,000</span>
+          </div>
+          {vatRate === '7.5' && (
+            <div className="flex justify-between text-[10.5px] font-mono text-accent font-bold pt-1 border-t border-line">
+              <span>VAT (7.5%) | TIN: 10293847-0001</span>
+              <span>+ NGN 957,000</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* NRS IRN Clearance Record */}
+      <div className={`bg-surface rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${ringFor(activeStep === 2)}`}>
+        <div className="space-y-0.5">
+          <div className="font-bold text-ink">NRS E-Invoice Clearance (IRN)</div>
+          <div className="font-mono text-[10.5px] text-ink-muted">
+            {irnRecorded ? 'IRN: NRS-NG-2026-8841209 | Cleared' : 'Status: Pending optional NRS IRN'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setIrnRecorded(true);
+            onStepHint?.(2);
+          }}
+          className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+        >
+          {irnRecorded ? 'IRN recorded' : 'Record NRS clearance'}
+        </button>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 5. ORDERS, MILESTONES & LOGISTICS TRACKING */
+const OrdersMilestonesSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const stages = [
+    { key: 'paid', label: 'Paid' },
+    { key: 'sourcing', label: 'Sourcing' },
+    { key: 'inspection', label: 'Inspection' },
+    { key: 'shipping', label: 'Shipping' },
+    { key: 'customs', label: 'Customs' },
+    { key: 'delivered', label: 'Delivered' },
+  ] as const;
+
+  const [stageIdx, setStageIdx] = useState(2);
+  const [trackingSaved, setTrackingSaved] = useState(false);
+
+  const dirty = stageIdx !== 2 || trackingSaved;
+  const reset = () => {
+    setStageIdx(2);
+    setTrackingSaved(false);
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/orders/BS-ORD-100021"
+      showReset={dirty}
+      onReset={reset}
+    >
+      {/* Milestone Stepper */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-ink">Fulfilment stage progression</span>
+          <StatusBadge tone="info" label={stages[stageIdx].label} />
+        </div>
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+          {stages.map((st, idx) => (
+            <button
+              key={st.key}
+              type="button"
+              onClick={() => {
+                setStageIdx(idx);
+                onStepHint?.(0);
+              }}
+              className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold border text-center transition-colors ${
+                idx === stageIdx
+                  ? 'bg-brand text-brand-ink border-brand'
+                  : idx < stageIdx
+                  ? 'bg-tint text-accent border-line'
+                  : 'bg-surface-soft text-ink-muted border-line'
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={stageIdx >= stages.length - 1}
+            onClick={() => {
+              setStageIdx((i) => Math.min(stages.length - 1, i + 1));
+              onStepHint?.(0);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold disabled:opacity-50"
+          >
+            Record next milestone (emails client)
+          </button>
+        </div>
+      </div>
+
+      {/* Logistics & Public /track Sync */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 2)}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+            <Truck className="w-3.5 h-3.5 text-accent" />
+            <span>Carrier tracking (syncs to public /track)</span>
+          </span>
+        </div>
+        <div className={`grid gap-2 ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-3'} text-[11px]`}>
+          <div className="px-2.5 py-1.5 rounded-lg bg-surface-soft border border-line">
+            <div className="text-[9.5px] text-ink-muted">Origin</div>
+            <div className="font-semibold text-ink">Guangzhou, China</div>
+          </div>
+          <div className="px-2.5 py-1.5 rounded-lg bg-surface-soft border border-line">
+            <div className="text-[9.5px] text-ink-muted">Carrier</div>
+            <div className="font-semibold text-ink">DHL Express</div>
+          </div>
+          <div className="px-2.5 py-1.5 rounded-lg bg-surface-soft border border-line">
+            <div className="text-[9.5px] text-ink-muted">Tracking #</div>
+            <div className="font-mono font-semibold text-ink">JD01460000921</div>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-[10.5px] text-ink-muted">
+            {trackingSaved
+              ? 'Live on /track for reference BS-ORD-100021.'
+              : 'Save logistics to update customer portal & /track.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setTrackingSaved(true);
+              onStepHint?.(2);
+            }}
+            className="px-3 py-1.5 rounded-lg border border-line-strong bg-surface-soft hover:bg-surface-subtle text-[11px] font-bold text-ink"
+          >
+            {trackingSaved ? 'Logistics saved' : 'Save logistics'}
+          </button>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 6. SAMPLE APPROVAL ROUNDS & 50 MB DATED QC VIDEOS */
+const SamplesQcVideosSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [sampleOpen, setSampleOpen] = useState(false);
+  const [evidenceUploaded, setEvidenceUploaded] = useState(false);
+  const [evidenceKind, setEvidenceKind] = useState<'inspection_video' | 'sample_video' | 'delivery_proof'>('inspection_video');
+
+  const dirty = sampleOpen || evidenceUploaded || evidenceKind !== 'inspection_video';
+  const reset = () => {
+    setSampleOpen(false);
+    setEvidenceUploaded(false);
+    setEvidenceKind('inspection_video');
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/orders/BS-ORD-100021"
+      showReset={dirty}
+      onReset={reset}
+    >
+      {/* Sample Approval Round */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 0)}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+            <ShieldCheck className="w-3.5 h-3.5 text-accent" />
+            <span>Sample approval rounds</span>
+          </span>
+          <StatusBadge
+            tone={sampleOpen ? 'warning' : 'neutral'}
+            label={sampleOpen ? 'Round #1 awaiting client' : 'None open'}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] text-ink-muted">
+            {sampleOpen
+              ? 'Customer sees Approve sample / Request changes buttons.'
+              : 'For custom production orders before full factory run.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSampleOpen(true);
+              onStepHint?.(0);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            {sampleOpen ? 'Round #1 opened' : 'Open sample round'}
+          </button>
+        </div>
+      </div>
+
+      {/* Dated Inspection Photos, 50 MB Videos & Delivery Proof */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 1 || activeStep === 2)}`}>
+        <div className="flex items-center gap-1.5 font-bold text-ink">
+          <Camera className="w-3.5 h-3.5 text-accent" />
+          <span>Dated inspection photos, videos & delivery proof (up to 50 MB)</span>
+        </div>
+
+        <div className={`grid gap-2 ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          <select
+            aria-label="Simulated evidence type"
+            value={evidenceKind}
+            onChange={(e) =>
+              setEvidenceKind(
+                e.target.value as 'inspection_video' | 'sample_video' | 'delivery_proof'
+              )
+            }
+            className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-bg text-ink text-[11px] font-semibold"
+          >
+            <option value="inspection_video">Inspection video (MP4/MOV/WEBM)</option>
+            <option value="sample_video">Sample video (MP4/MOV/WEBM)</option>
+            <option value="delivery_proof">Delivery proof (Photo/PDF)</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              setEvidenceUploaded(true);
+              onStepHint?.(1);
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{evidenceUploaded ? 'Uploaded (34.2 MB)' : 'Upload 50 MB QC video'}</span>
+          </button>
+        </div>
+
+        {evidenceUploaded && (
+          <div className="status-success rounded-lg border px-2.5 py-2 text-[11px] flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Video className="w-3.5 h-3.5" />
+              <span>QC_Voltage_Test_Guangzhou.mp4 (34.2 MB)</span>
+            </span>
+            <span className="font-mono text-[10px]">Dated & Private</span>
+          </div>
+        )}
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 7. REQUEST & ORDER CHAT WITH 50 MB INLINE VIDEO CLIPS */
+const ChatVideoClipsSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [stagedVideo, setStagedVideo] = useState(false);
+  const [sentVideo, setSentVideo] = useState(false);
+  const [playing, setPlaying] = useState(false);
+
+  const dirty = stagedVideo || sentVideo || playing;
+  const reset = () => {
+    setStagedVideo(false);
+    setSentVideo(false);
+    setPlaying(false);
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/requests/BS-REQ-100048 (Chat)"
+      showReset={dirty}
+      onReset={reset}
+    >
+      {/* Chat Bubble Area */}
+      <div className="bg-surface rounded-xl border border-line p-3 space-y-2.5">
+        <div className="flex justify-start">
+          <div className="max-w-[85%] rounded-xl px-3 py-2 bg-surface-soft border border-line text-[11px] text-ink">
+            <div className="font-bold text-[10px] text-ink-muted mb-0.5">Customer</div>
+            Can the supplier show the inverter powering a 3kW load before we approve?
+          </div>
+        </div>
+
+        {sentVideo && (
+          <div className="flex justify-end">
+            <div className="max-w-[90%] rounded-xl px-3 py-2 bg-brand text-brand-ink space-y-2 text-[11px]">
+              <div>Factory load-test clip attached below!</div>
+              <div className="rounded-lg bg-surface text-ink border border-line p-2 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold truncate">
+                    <Video className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+                    <span className="truncate">inverter_load_test.mp4 (28.4 MB)</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlaying((p) => !p);
+                      onStepHint?.(2);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand text-brand-ink font-bold text-[10px] flex-shrink-0"
+                  >
+                    <Play className="w-2.5 h-2.5" />
+                    <span>{playing ? 'Hide' : 'Play'}</span>
+                  </button>
+                </div>
+                {playing && (
+                  <div className="rounded-lg bg-[#111118] text-white p-3 text-center space-y-1">
+                    <div className="font-mono text-[10px] text-[#31FFFF]">
+                      Playing signed private Cloudinary stream (0:24)
+                    </div>
+                    <div className="h-1 w-full bg-white/20 rounded-full overflow-hidden">
+                      <div className="h-full w-2/3 bg-[#31FFFF]" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Composer */}
+        <div className={`pt-2 border-t border-line flex items-center gap-2 ${ringFor(activeStep === 1 || activeStep === 2)} rounded-xl p-1`}>
+          <button
+            type="button"
+            onClick={() => {
+              setStagedVideo(true);
+              onStepHint?.(1);
+            }}
+            className="h-8 w-8 rounded-lg border border-line-strong bg-surface-soft flex items-center justify-center text-ink flex-shrink-0"
+            title="Attach photo, PDF, Excel (10 MB) or video (50 MB)"
+          >
+            <Paperclip className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex-1 px-2.5 py-1.5 rounded-lg border border-line bg-bg text-[11px] text-ink-muted truncate">
+            {stagedVideo && !sentVideo
+              ? 'Staged: inverter_load_test.mp4 (28.4 MB)'
+              : 'Click paperclip to attach up to 50 MB video...'}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setStagedVideo(true);
+              setSentVideo(true);
+              onStepHint?.(2);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold flex-shrink-0"
+          >
+            <Send className="w-3 h-3" />
+            <span>Send</span>
+          </button>
+        </div>
+        <div className="text-[10px] text-ink-muted">
+          12h reminder rule: if a staff message goes unread for 12+ hours, BesideShop emails the customer automatically.
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 8. SUPPLIER DIRECTORY & OWNER CONTACT VAULT */
+const SuppliersVaultSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [grantActive, setGrantActive] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
+  const dirty = grantActive || revealed;
+  const reset = () => {
+    setGrantActive(false);
+    setRevealed(false);
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/suppliers"
+      showReset={dirty}
+      onReset={reset}
+    >
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-ink">Shenzhen PowerMax Industries</div>
+            <div className="text-[10.5px] text-ink-muted">
+              SUP-0014 | China | Solar & Power | MOQ 20 units
+            </div>
+          </div>
+          <StatusBadge tone="success" label="Verified factory" />
+        </div>
+
+        {/* Locked Vault Box */}
+        <div className={`p-3 rounded-xl bg-surface-soft border space-y-2 ${ringFor(activeStep === 2)}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink">
+              <KeyRound className="w-3.5 h-3.5 text-accent" />
+              <span>Owner Contact Vault</span>
+            </span>
+            <span className="text-[10px] font-mono text-ink-muted">
+              {revealed ? 'Logged in reveal_logs' : 'Masked'}
+            </span>
+          </div>
+
+          <div className="font-mono text-[11px] text-ink bg-surface rounded-lg border border-line px-2.5 py-2">
+            {revealed
+              ? 'WeChat: wxid_powermax88 | +86 138-0013-8000 | export@powermax.cn'
+              : 'WeChat: •••••••••• | Phone: +86 •••-••••-•••• | Email: •••••@••••.cn'}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setGrantActive((g) => !g);
+                onStepHint?.(2);
+              }}
+              className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface text-[11px] font-bold text-ink"
+            >
+              {grantActive ? 'Revoke 24h staff grant' : 'Grant 24h staff access'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRevealed((r) => !r);
+                onStepHint?.(2);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+            >
+              {revealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              <span>{revealed ? 'Mask contact' : 'Reveal contact'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 9. BUSINESS KYB VERIFICATION REVIEW */
+const KybVerificationSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [decision, setDecision] = useState<'pending' | 'approved' | 'rejected'>('pending');
+
+  const dirty = decision !== 'pending';
+  const reset = () => setDecision('pending');
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel="/admin/verifications"
+      showReset={dirty}
+      onReset={reset}
+    >
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-ink">Apex Meridian Imports Ltd</div>
+            <div className="font-mono text-[10.5px] text-ink-muted">
+              RC-1948201 | TIN: 24910384-0001
+            </div>
+          </div>
+          <StatusBadge
+            tone={
+              decision === 'approved'
+                ? 'success'
+                : decision === 'rejected'
+                ? 'danger'
+                : 'warning'
+            }
+            label={
+              decision === 'approved'
+                ? 'Verified business'
+                : decision === 'rejected'
+                ? 'Needs updates'
+                : 'Pending review'
+            }
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2 text-[11px]">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-soft border border-line text-ink font-semibold">
+            <FileText className="w-3 h-3 text-accent" />
+            <span>CAC_Certificate.pdf (Signed)</span>
+          </span>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-soft border border-line text-ink font-semibold">
+            <FileText className="w-3 h-3 text-accent" />
+            <span>TIN_Confirmation.pdf (Signed)</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-line">
+          <button
+            type="button"
+            onClick={() => {
+              setDecision('rejected');
+              onStepHint?.(1);
+            }}
+            className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface-soft text-[11px] font-bold text-ink"
+          >
+            Reject with notes
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDecision('approved');
+              onStepHint?.(1);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            <CheckCircle2 className="w-3 h-3" />
+            <span>Approve KYB (emails client)</span>
+          </button>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 10. PRICING TIERS, ANALYTICS, STAFF RBAC & AUDIT LOG */
+const PricingStaffAuditSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [subView, setSubView] = useState<'pricing' | 'staff' | 'audit'>('pricing');
+  const [tierFee, setTierFee] = useState('450,000');
+  const [staffActive, setStaffActive] = useState(true);
+
+  const effectiveView =
+    activeStep === 1 ? 'staff' : activeStep >= 2 ? 'audit' : subView;
+  const dirty = tierFee !== '450,000' || !staffActive;
+  const reset = () => {
+    setSubView('pricing');
+    setTierFee('450,000');
+    setStaffActive(true);
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel={
+        effectiveView === 'pricing'
+          ? '/admin/pricing'
+          : effectiveView === 'staff'
+          ? '/admin/staff'
+          : '/admin/audit-log'
+      }
+      showReset={dirty}
+      onReset={reset}
+    >
+      <div className="inline-flex rounded-xl bg-surface p-1 border border-line">
+        {(
+          [
+            ['pricing', 'Pricing & Analytics'],
+            ['staff', 'Staff RBAC'],
+            ['audit', 'Audit Log'],
+          ] as const
+        ).map(([k, lbl]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => {
+              setSubView(k);
+              onStepHint?.(k === 'pricing' ? 0 : k === 'staff' ? 1 : 2);
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold ${
+              effectiveView === k ? 'bg-brand text-brand-ink' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      {effectiveView === 'pricing' && (
+        <div className="bg-surface rounded-xl border border-line p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+              <BarChart3 className="w-3.5 h-3.5 text-accent" />
+              <span>Published Fee Tier (syncs live to Fee Calculator)</span>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-soft border border-line">
+            <div>
+              <div className="font-bold text-ink">NGN 10M to 25M order band</div>
+              <div className="font-mono text-[10.5px] text-ink-muted">Flat fee: NGN {tierFee}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTierFee((f) => (f === '450,000' ? '425,000' : '450,000'))}
+              className="px-2.5 py-1 rounded-lg bg-brand text-brand-ink text-[10.5px] font-bold"
+            >
+              Toggle fee preview
+            </button>
+          </div>
+        </div>
+      )}
+
+      {effectiveView === 'staff' && (
+        <div className="bg-surface rounded-xl border border-line p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+              <UserPlus className="w-3.5 h-3.5 text-accent" />
+              <span>Staff member management (Owner only)</span>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-soft border border-line">
+            <div>
+              <div className="font-bold text-ink">Tunde Adeyemi</div>
+              <div className="font-mono text-[10.5px] text-ink-muted">
+                tunde@besideshop.org | sourcing_agent
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <StatusBadge
+                tone={staffActive ? 'success' : 'neutral'}
+                label={staffActive ? 'Active' : 'Deactivated'}
+              />
+              <button
+                type="button"
+                onClick={() => setStaffActive((a) => !a)}
+                className="px-2.5 py-1 rounded-lg border border-line-strong bg-surface text-[10.5px] font-bold text-ink"
+              >
+                {staffActive ? 'Deactivate' : 'Reactivate'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {effectiveView === 'audit' && (
+        <div className="bg-surface rounded-xl border border-line p-3 space-y-1.5">
+          <div className="font-bold text-ink">Append-only Audit Log (immutable)</div>
+          <div className="space-y-1.5 font-mono text-[10.5px]">
+            <div className="p-2 rounded-lg bg-surface-soft border border-line flex justify-between gap-2">
+              <span className="text-ink">payment_confirmed (BS-ORD-100021)</span>
+              <span className="text-ink-muted">finance</span>
+            </div>
+            <div className="p-2 rounded-lg bg-surface-soft border border-line flex justify-between gap-2">
+              <span className="text-ink">supplier_contact_revealed (SUP-0014)</span>
+              <span className="text-ink-muted">owner</span>
+            </div>
+            <div className="p-2 rounded-lg bg-surface-soft border border-line flex justify-between gap-2">
+              <span className="text-ink">public_inquiry_converted_by_staff</span>
+              <span className="text-ink-muted">sourcing_agent</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </DeviceFrame>
+  );
+};
+
+export const AdminGuideSimulator: React.FC<AdminGuideSimulatorProps> = ({
+  id,
+  activeStep,
+  viewport,
+  onStepHint,
+}) => {
+  switch (id) {
+    case 'requests-inquiries':
+      return <RequestsInquiriesSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'quotes-margins':
+      return <QuotesMarginsSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'payments-receipts':
+      return <PaymentsReceiptsSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'invoices-nrs-tax':
+      return <InvoicesNrsTaxSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'orders-milestones-tracking':
+      return <OrdersMilestonesSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'samples-qc-videos':
+      return <SamplesQcVideosSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'chat-video-clips':
+      return <ChatVideoClipsSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'suppliers-vault':
+      return <SuppliersVaultSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'kyb-verification':
+      return <KybVerificationSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'pricing-analytics-staff-audit':
+      return <PricingStaffAuditSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+  }
+};
