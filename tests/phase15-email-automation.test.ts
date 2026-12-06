@@ -7,8 +7,10 @@ import {
 } from '../supabase/functions/_shared/cloudinary.ts';
 import {
   isSpreadsheetAttachment,
+  isVideoAttachment,
   normalizeClientMimeType,
 } from '../src/lib/storage.ts';
+import { canAccessAdminRoute } from '../src/lib/rbac.ts';
 
 const ROOT = process.cwd();
 
@@ -141,5 +143,92 @@ describe('Phase 15 automated lifecycle emails and 12-hour chat reminders', () =>
     expect(isSpreadsheetAttachment('sku-grid.csv')).toBe(true);
     expect(isSpreadsheetAttachment('photo.jpg', 'image/jpeg')).toBe(false);
     expect(normalizeClientMimeType({ name: 'items.csv', type: '' })).toBe('text/csv');
+  });
+
+  it('allows up to 50 MB videos in chat while capping non-video chat files at 10 MB and wiring /admin/guide RBAC', async () => {
+    const chatMp4 = validateUploadRequest({
+      purpose: 'chat_attachment',
+      mimeType: 'video/mp4',
+      byteSize: 48 * 1024 * 1024,
+      filename: 'factory-machine-demo.mp4',
+    });
+    expect(chatMp4.ok).toBe(true);
+    if (chatMp4.ok) {
+      expect(chatMp4.resourceType).toBe('video');
+      expect(chatMp4.maxBytes).toBe(50 * 1024 * 1024);
+    }
+
+    // Over 50 MB video must fail
+    const hugeVideo = validateUploadRequest({
+      purpose: 'chat_attachment',
+      mimeType: 'video/quicktime',
+      byteSize: 55 * 1024 * 1024,
+      filename: 'too-large.mov',
+    });
+    expect(hugeVideo.ok).toBe(false);
+
+    // Non-video chat attachments stay capped at 10 MB
+    const hugePdf = validateUploadRequest({
+      purpose: 'chat_attachment',
+      mimeType: 'application/pdf',
+      byteSize: 15 * 1024 * 1024,
+      filename: 'heavy-catalog.pdf',
+    });
+    expect(hugePdf.ok).toBe(false);
+
+    // Videos remain blocked on KYB and payment proof uploads
+    const kybVideo = validateUploadRequest({
+      purpose: 'kyb_document',
+      mimeType: 'video/mp4',
+      byteSize: 5 * 1024 * 1024,
+      filename: 'clip.mp4',
+    });
+    expect(kybVideo.ok).toBe(false);
+
+    const signedWebm = await createSignedUploadPayload({
+      cloudName: 'besideshop-demo',
+      apiKey: '1234567890',
+      apiSecret: 'unit-test-secret-not-real',
+      purpose: 'chat_attachment',
+      recordId: 'req-2026',
+      filename: 'sample-clip.webm',
+      mimeType: '',
+      byteSize: 12 * 1024 * 1024,
+      nowSeconds: 1733330000,
+      uniqueToken: 'vid123',
+    });
+    expect(signedWebm.resourceType).toBe('video');
+    expect(signedWebm.allowedFormats).toContain('webm');
+    expect(signedWebm.maxBytes).toBe(50 * 1024 * 1024);
+
+    expect(isVideoAttachment('demo.mp4')).toBe(true);
+    expect(isVideoAttachment('sample.mov')).toBe(true);
+    expect(isVideoAttachment('clip.webm')).toBe(true);
+    expect(isVideoAttachment('quote.pdf', 'application/pdf')).toBe(false);
+    expect(normalizeClientMimeType({ name: 'demo.mp4', type: '' })).toBe('video/mp4');
+
+    const sql = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/202612060002_chat_video_50mb.sql'),
+      'utf-8'
+    );
+    expect(sql).toContain('52428800');
+    expect(sql).not.toContain('\u2014');
+
+    const vercelConfig = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf-8');
+    expect(vercelConfig).toContain("media-src 'self' blob: https://res.cloudinary.com https://api.cloudinary.com");
+
+    // Staff Playbook route (/admin/guide) accessible to all 6 staff roles, denied to non-staff
+    for (const role of ['owner', 'admin', 'sourcing_agent', 'finance', 'compliance', 'support'] as const) {
+      expect(canAccessAdminRoute(role, '/admin/guide')).toBe(true);
+    }
+    expect(canAccessAdminRoute(null, '/admin/guide')).toBe(false);
+
+    const guide = fs.readFileSync(
+      path.join(ROOT, 'src/pages/admin/AdminGuideModule.tsx'),
+      'utf-8'
+    );
+    expect(guide).toContain('Admin & Owner Playbook');
+    expect(guide).toContain('STAFF_ROLE_DEFINITIONS');
+    expect(guide).not.toContain('\u2014');
   });
 });

@@ -58,6 +58,7 @@ const SPREADSHEET_MIMES = [
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const;
+const VIDEO_MIMES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
 
 export const SPREADSHEET_FILE_ACCEPT =
   '.xlsx,.xls,.csv,text/csv,application/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -65,9 +66,12 @@ export const SPREADSHEET_FILE_ACCEPT =
 export const REQUEST_AND_CHAT_FILE_ACCEPT =
   '.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv,image/jpeg,image/png,image/webp,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+export const CHAT_FILE_ACCEPT =
+  '.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv,.mp4,.mov,.webm,image/jpeg,image/png,image/webp,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,video/mp4,video/quicktime,video/webm';
+
 const CLIENT_LIMITS: Record<
   UploadPurpose,
-  { maxBytes: number; mimes: readonly string[]; extensions: readonly string[] }
+  { maxBytes: number; videoMaxBytes?: number; mimes: readonly string[]; extensions: readonly string[] }
 > = {
   request_reference: {
     maxBytes: 10 * 1024 * 1024,
@@ -86,8 +90,9 @@ const CLIENT_LIMITS: Record<
   },
   chat_attachment: {
     maxBytes: 10 * 1024 * 1024,
-    mimes: [...IMAGE_AND_PDF_MIMES, ...SPREADSHEET_MIMES],
-    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
+    videoMaxBytes: 50 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES, ...SPREADSHEET_MIMES, ...VIDEO_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv', 'mp4', 'mov', 'webm'],
   },
   kyb_document: {
     maxBytes: 10 * 1024 * 1024,
@@ -101,8 +106,8 @@ const CLIENT_LIMITS: Record<
   },
   inspection_evidence: {
     maxBytes: 50 * 1024 * 1024,
-    mimes: [...IMAGE_AND_PDF_MIMES, 'video/mp4', 'video/quicktime'],
-    extensions: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'pdf'],
+    mimes: [...IMAGE_AND_PDF_MIMES, ...VIDEO_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm', 'pdf'],
   },
   invoice_pdf: {
     maxBytes: 10 * 1024 * 1024,
@@ -128,6 +133,15 @@ export function normalizeClientMimeType(file: Pick<File, 'name' | 'type'>): stri
   if (ext === 'xls' && (!cleanMime || cleanMime === 'application/octet-stream')) {
     return 'application/vnd.ms-excel';
   }
+  if (ext === 'mp4' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'video/mp4';
+  }
+  if (ext === 'mov' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'video/quicktime';
+  }
+  if (ext === 'webm' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'video/webm';
+  }
   return cleanMime;
 }
 
@@ -138,14 +152,17 @@ export function isSpreadsheetAttachment(filename: string, mimeType?: string | nu
   return (SPREADSHEET_MIMES as readonly string[]).includes(cleanMime);
 }
 
+export function isVideoAttachment(filename: string, mimeType?: string | null): boolean {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'mp4' || ext === 'mov' || ext === 'webm') return true;
+  const cleanMime = (mimeType ?? '').trim().toLowerCase();
+  return cleanMime.startsWith('video/');
+}
+
 export function validateClientFile(file: File, purpose: UploadPurpose): void {
   const limit = CLIENT_LIMITS[purpose];
   if (!limit) {
     throw new Error('Unsupported upload category.');
-  }
-  if (file.size <= 0 || file.size > limit.maxBytes) {
-    const maxMb = Math.round(limit.maxBytes / (1024 * 1024));
-    throw new Error(`File must be smaller than ${maxMb} MB.`);
   }
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   if (!ext || !limit.extensions.includes(ext)) {
@@ -154,6 +171,12 @@ export function validateClientFile(file: File, purpose: UploadPurpose): void {
   const effectiveMime = normalizeClientMimeType(file);
   if (!limit.mimes.includes(effectiveMime)) {
     throw new Error(`File type ${effectiveMime || 'unknown'} is not accepted for this upload.`);
+  }
+  const effectiveMaxBytes =
+    effectiveMime.startsWith('video/') && limit.videoMaxBytes ? limit.videoMaxBytes : limit.maxBytes;
+  if (file.size <= 0 || file.size > effectiveMaxBytes) {
+    const maxMb = Math.round(effectiveMaxBytes / (1024 * 1024));
+    throw new Error(`File must be smaller than ${maxMb} MB.`);
   }
 }
 

@@ -15,6 +15,7 @@ export type CloudinaryResourceType = 'image' | 'raw' | 'video';
 
 export interface PurposePolicy {
   maxBytes: number;
+  videoMaxBytes?: number;
   allowedMimeTypes: readonly string[];
   allowedFormats: readonly string[];
   staffOnlyRoles?: readonly string[];
@@ -28,7 +29,7 @@ const SPREADSHEET_MIMES = [
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const;
-const VIDEO_MIMES = ['video/mp4', 'video/quicktime'] as const;
+const VIDEO_MIMES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
 
 export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
   request_reference: {
@@ -48,8 +49,9 @@ export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
   },
   chat_attachment: {
     maxBytes: 10 * 1024 * 1024,
-    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES, ...SPREADSHEET_MIMES],
-    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv'],
+    videoMaxBytes: 50 * 1024 * 1024,
+    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES, ...SPREADSHEET_MIMES, ...VIDEO_MIMES],
+    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls', 'csv', 'mp4', 'mov', 'webm'],
   },
   kyb_document: {
     maxBytes: 10 * 1024 * 1024,
@@ -64,7 +66,7 @@ export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
   inspection_evidence: {
     maxBytes: 50 * 1024 * 1024,
     allowedMimeTypes: [...IMAGE_MIMES, ...VIDEO_MIMES, ...DOC_MIMES],
-    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'pdf'],
+    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm', 'pdf'],
     staffOnlyRoles: ['owner', 'admin', 'sourcing_agent'],
   },
   invoice_pdf: {
@@ -93,6 +95,15 @@ export function normalizeUploadMimeType(filename: string, rawMimeType: string): 
   if (ext === 'xls' && (!cleanMime || cleanMime === 'application/octet-stream')) {
     return 'application/vnd.ms-excel';
   }
+  if (ext === 'mp4' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'video/mp4';
+  }
+  if (ext === 'mov' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'video/quicktime';
+  }
+  if (ext === 'webm' && (!cleanMime || cleanMime === 'application/octet-stream')) {
+    return 'video/webm';
+  }
   return cleanMime;
 }
 
@@ -112,7 +123,12 @@ export function validateUploadRequest(input: {
   mimeType: string;
   byteSize: number;
   filename: string;
-}): { ok: true; resourceType: CloudinaryResourceType; policy: PurposePolicy } | { ok: false; error: string } {
+}): {
+  ok: true;
+  resourceType: CloudinaryResourceType;
+  policy: PurposePolicy;
+  maxBytes: number;
+} | { ok: false; error: string } {
   const policy = UPLOAD_PURPOSE_POLICIES[input.purpose];
   if (!policy) {
     return { ok: false, error: 'Unsupported upload purpose' };
@@ -120,11 +136,6 @@ export function validateUploadRequest(input: {
 
   if (!Number.isInteger(input.byteSize) || input.byteSize <= 0) {
     return { ok: false, error: 'File size must be a positive integer' };
-  }
-
-  if (input.byteSize > policy.maxBytes) {
-    const maxMb = Math.round(policy.maxBytes / (1024 * 1024));
-    return { ok: false, error: `File exceeds the ${maxMb} MB limit for ${input.purpose}` };
   }
 
   const effectiveMime = normalizeUploadMimeType(input.filename, input.mimeType);
@@ -137,10 +148,20 @@ export function validateUploadRequest(input: {
     return { ok: false, error: `File extension .${ext || 'unknown'} is not permitted` };
   }
 
+  const resourceType = resolveCloudinaryResourceType(effectiveMime);
+  const effectiveMaxBytes =
+    resourceType === 'video' && policy.videoMaxBytes ? policy.videoMaxBytes : policy.maxBytes;
+
+  if (input.byteSize > effectiveMaxBytes) {
+    const maxMb = Math.round(effectiveMaxBytes / (1024 * 1024));
+    return { ok: false, error: `File exceeds the ${maxMb} MB limit for ${input.purpose}` };
+  }
+
   return {
     ok: true,
-    resourceType: resolveCloudinaryResourceType(effectiveMime),
+    resourceType,
     policy,
+    maxBytes: effectiveMaxBytes,
   };
 }
 
@@ -229,7 +250,7 @@ export async function createSignedUploadPayload(opts: {
       : validation.policy.allowedFormats
           .filter((fmt) =>
             validation.resourceType === 'video'
-              ? ['mp4', 'mov'].includes(fmt)
+              ? ['mp4', 'mov', 'webm'].includes(fmt)
               : ['jpg', 'jpeg', 'png', 'webp'].includes(fmt)
           )
           .join(',');
@@ -255,7 +276,7 @@ export async function createSignedUploadPayload(opts: {
     resourceType: validation.resourceType,
     type: 'authenticated',
     allowedFormats,
-    maxBytes: validation.policy.maxBytes,
+    maxBytes: validation.maxBytes,
   };
 }
 

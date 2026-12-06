@@ -8,17 +8,20 @@ import {
   Loader2,
   MessageSquare,
   Paperclip,
+  Play,
   RotateCcw,
   Send,
+  Video,
   X,
 } from 'lucide-react';
 import { Button } from '../ui/Button.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import {
-  REQUEST_AND_CHAT_FILE_ACCEPT,
+  CHAT_FILE_ACCEPT,
   getSignedDownloadUrl,
   isSpreadsheetAttachment,
+  isVideoAttachment,
   uploadPrivateAsset,
   validateClientFile,
 } from '../../lib/storage.ts';
@@ -85,6 +88,7 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
   const [pendingItems, setPendingItems] = useState<PendingMessageItem[]>([]);
   const [busyAttachmentId, setBusyAttachmentId] = useState<string | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [videoUrlById, setVideoUrlById] = useState<Record<string, string>>({});
 
   const threadQuery = useQuery({
     queryKey,
@@ -334,6 +338,34 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
     }
   };
 
+  const handleToggleInlineVideo = async (att: AttachmentRow) => {
+    if (videoUrlById[att.id]) {
+      setVideoUrlById((prev) => {
+        const next = { ...prev };
+        delete next[att.id];
+        return next;
+      });
+      return;
+    }
+
+    setAttachmentError(null);
+    setBusyAttachmentId(att.id);
+    try {
+      const { url } = await getSignedDownloadUrl({
+        table: 'attachments',
+        recordId: att.id,
+        asAttachment: false,
+      });
+      setVideoUrlById((prev) => ({ ...prev, [att.id]: url }));
+    } catch (err) {
+      setAttachmentError(
+        err instanceof Error ? err.message : 'Unable to load temporary video stream.'
+      );
+    } finally {
+      setBusyAttachmentId(null);
+    }
+  };
+
   const isSendingAny = pendingItems.some((p) => p.status === 'sending');
 
   return (
@@ -422,59 +454,95 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
                     </p>
 
                     {msgAttachments.length > 0 && (
-                      <div className="pt-1 space-y-1.5">
+                      <div className="pt-1 space-y-2">
                         {msgAttachments.map((att) => {
                           const isBusy = busyAttachmentId === att.id;
                           const isSheet = isSpreadsheetAttachment(att.original_filename, att.mime_type);
+                          const isVideo =
+                            att.cloudinary_resource_type === 'video' ||
+                            isVideoAttachment(att.original_filename, att.mime_type);
+                          const inlineVideoUrl = videoUrlById[att.id];
+
                           return (
                             <div
                               key={att.id}
-                              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[11px] border ${
+                              className={`rounded-lg px-2.5 py-2 text-[11px] border space-y-2 ${
                                 isMine
                                   ? 'bg-surface/15 border-brand-ink/25 text-brand-ink'
                                   : 'bg-surface-soft border-line text-ink'
                               }`}
                             >
-                              <div className="min-w-0 flex-1">
-                                <div className="font-semibold truncate" title={att.original_filename}>
-                                  {att.original_filename}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                  {isVideo && <Video className="w-3.5 h-3.5 flex-shrink-0" />}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="font-semibold truncate" title={att.original_filename}>
+                                      {att.original_filename}
+                                    </div>
+                                    <div className="opacity-80">
+                                      {formatFileSize(att.byte_size)}
+                                      {isSheet ? ' | Spreadsheet' : isVideo ? ' | Video' : ''}
+                                    </div>
+                                  </div>
                                 </div>
-                                <div className="opacity-80">
-                                  {formatFileSize(att.byte_size)}
-                                  {isSheet ? ' | Spreadsheet' : ''}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                {!isSheet && (
+                                <div className="flex items-center gap-1.5">
+                                  {isVideo ? (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleToggleInlineVideo(att)}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <Play className="w-3 h-3" />
+                                      )}
+                                      <span>{inlineVideoUrl ? 'Hide' : 'Play'}</span>
+                                    </button>
+                                  ) : (
+                                    !isSheet && (
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => void handleOpenAttachment(att, false)}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
+                                      >
+                                        {isBusy ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <ExternalLink className="w-3 h-3" />
+                                        )}
+                                        <span>View</span>
+                                      </button>
+                                    )
+                                  )}
                                   <button
                                     type="button"
                                     disabled={isBusy}
-                                    onClick={() => void handleOpenAttachment(att, false)}
+                                    onClick={() => void handleOpenAttachment(att, true)}
+                                    aria-label={`Download ${att.original_filename}`}
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
                                   >
-                                    {isBusy ? (
+                                    {isBusy && isSheet ? (
                                       <Loader2 className="w-3 h-3 animate-spin" />
                                     ) : (
-                                      <ExternalLink className="w-3 h-3" />
+                                      <Download className="w-3 h-3" />
                                     )}
-                                    <span>View</span>
+                                    {isSheet && <span>Download</span>}
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleOpenAttachment(att, true)}
-                                  aria-label={`Download ${att.original_filename}`}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-current/25 font-semibold hover:opacity-90"
-                                >
-                                  {isBusy && isSheet ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                  ) : (
-                                    <Download className="w-3 h-3" />
-                                  )}
-                                  {isSheet && <span>Download</span>}
-                                </button>
+                                </div>
                               </div>
+
+                              {inlineVideoUrl && (
+                                <video
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  src={inlineVideoUrl}
+                                  className="w-full max-h-64 rounded-lg bg-[#0B0B10]"
+                                />
+                              )}
                             </div>
                           );
                         })}
@@ -567,7 +635,11 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
           {stagedFile && (
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-soft border border-line text-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <Paperclip className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+                {isVideoAttachment(stagedFile.name, stagedFile.type) ? (
+                  <Video className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+                ) : (
+                  <Paperclip className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+                )}
                 <span className="font-semibold text-ink truncate">{stagedFile.name}</span>
                 <span className="text-ink-muted flex-shrink-0">
                   ({formatFileSize(stagedFile.size)})
@@ -594,7 +666,7 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept={REQUEST_AND_CHAT_FILE_ACCEPT}
+              accept={CHAT_FILE_ACCEPT}
               onChange={handleSelectFile}
               className="hidden"
             />
@@ -602,8 +674,8 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSendingAny}
-              aria-label="Attach photo, PDF, or Excel/CSV spreadsheet"
-              title="Attach private photo, PDF, or Excel/CSV (max 10 MB)"
+              aria-label="Attach photo, video, PDF, or Excel/CSV spreadsheet"
+              title="Attach private photo, PDF, Excel/CSV (max 10 MB) or MP4/MOV/WEBM video (max 50 MB)"
               className="h-[44px] w-[44px] flex-shrink-0 flex items-center justify-center rounded-xl border border-line-strong bg-surface-soft text-ink hover:bg-surface-subtle transition-colors"
             >
               <Paperclip className="w-4 h-4" />
@@ -642,7 +714,7 @@ export const OrderChatPanel: React.FC<OrderChatPanelProps> = ({
             </Button>
           </div>
           <p className="text-[11px] text-ink-muted">
-            Press Enter to send, Shift+Enter for a new line. Files use private signed links (JPG, PNG, WEBP, PDF, XLSX, XLS, CSV up to 10 MB).
+            Press Enter to send, Shift+Enter for a new line. Private signed files: photos, PDF, Excel/CSV (up to 10 MB) and MP4, MOV, or WEBM videos (up to 50 MB).
           </p>
         </form>
       ) : (

@@ -68,6 +68,7 @@ const AdminPricingPage = lazyNamed(loadAdminPages, 'AdminPricingPage');
 const AdminStaffPage = lazyNamed(loadAdminPages, 'AdminStaffPage');
 const AdminAuditLogPage = lazyNamed(loadAdminPages, 'AdminAuditLogPage');
 const AdminAnalyticsPage = lazyNamed(loadAdminPages, 'AdminAnalyticsPage');
+const AdminGuidePage = lazyNamed(loadAdminPages, 'AdminGuidePage');
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -163,6 +164,7 @@ export default function App() {
                     <Route path="pricing" element={<AdminPricingPage />} />
                     <Route path="staff" element={<AdminStaffPage />} />
                     <Route path="audit-log" element={<AdminAuditLogPage />} />
+                    <Route path="guide" element={<AdminGuidePage />} />
                   </Route>
                 </Routes>
               </Suspense>

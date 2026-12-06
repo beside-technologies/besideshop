@@ -41,6 +41,7 @@ export { AdminSuppliersPage } from './AdminSuppliersModule.tsx';
 export { AdminOrdersPage, AdminOrderDetailPage } from './AdminOrdersModule.tsx';
 export { AdminVerificationsPage } from './AdminVerificationsModule.tsx';
 export { AdminAnalyticsPage } from './AdminAnalyticsModule.tsx';
+export { AdminGuidePage } from './AdminGuideModule.tsx';
 
 export const AdminPaymentsPage: React.FC = () => {
   const { staffRole } = useAuth();

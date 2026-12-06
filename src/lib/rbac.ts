@@ -160,6 +160,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
   '/admin/pricing': 'pricing:read',
   '/admin/staff': 'staff:read',
   '/admin/audit-log': 'audit:read',
+  '/admin/guide': 'requests:read',
 };
 
 export function hasAdminPermission(

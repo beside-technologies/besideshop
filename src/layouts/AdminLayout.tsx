@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BookOpen,
   ClipboardList,
   Package,
   BarChart3,
@@ -33,6 +34,7 @@ const ADMIN_NAV = [
   { to: '/admin/pricing', label: 'Pricing settings', icon: SlidersHorizontal },
   { to: '/admin/staff', label: 'Staff & RBAC', icon: Users },
   { to: '/admin/audit-log', label: 'Audit log', icon: FileClock },
+  { to: '/admin/guide', label: 'Staff playbook', icon: BookOpen },
 ];
 
 export const AdminLayout: React.FC = () => {
