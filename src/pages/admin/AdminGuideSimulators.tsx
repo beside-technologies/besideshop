@@ -663,19 +663,23 @@ const PaymentsReceiptsSim: React.FC<{
   );
 };
 
-/* 4. NRS TAX PROFILE, INVOICES & IRN CLEARANCE */
+/* 4. NRS TAX PROFILE, NRS JSON EXPORT & IRN CLEARANCE */
 const InvoicesNrsTaxSim: React.FC<{
   activeStep: number;
   viewport: PreviewViewport;
   onStepHint?: (idx: number) => void;
 }> = ({ activeStep, viewport, onStepHint }) => {
   const [vatRate, setVatRate] = useState<'0' | '7.5'>('0');
+  const [jsonDownloaded, setJsonDownloaded] = useState(false);
   const [irnRecorded, setIrnRecorded] = useState(false);
+  const [pdfDownloaded, setPdfDownloaded] = useState(false);
 
-  const dirty = vatRate !== '0' || irnRecorded;
+  const dirty = vatRate !== '0' || jsonDownloaded || irnRecorded || pdfDownloaded;
   const reset = () => {
     setVatRate('0');
+    setJsonDownloaded(false);
     setIrnRecorded(false);
+    setPdfDownloaded(false);
   };
 
   return (
@@ -685,7 +689,8 @@ const InvoicesNrsTaxSim: React.FC<{
       showReset={dirty}
       onReset={reset}
     >
-      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+      {/* Step 1: NRS Company Tax Profile */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0)}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-ink">NRS Company Tax Profile</span>
           <div className="inline-flex rounded-lg bg-surface-soft p-0.5 border border-line">
@@ -693,7 +698,7 @@ const InvoicesNrsTaxSim: React.FC<{
               type="button"
               onClick={() => {
                 setVatRate('0');
-                onStepHint?.(1);
+                onStepHint?.(0);
               }}
               className={`px-2 py-1 rounded text-[10.5px] font-bold ${
                 vatRate === '0' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
@@ -705,7 +710,7 @@ const InvoicesNrsTaxSim: React.FC<{
               type="button"
               onClick={() => {
                 setVatRate('7.5');
-                onStepHint?.(1);
+                onStepHint?.(0);
               }}
               className={`px-2 py-1 rounded text-[10.5px] font-bold ${
                 vatRate === '7.5' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
@@ -742,27 +747,76 @@ const InvoicesNrsTaxSim: React.FC<{
               <span>+ NGN 957,000</span>
             </div>
           )}
+          {irnRecorded && (
+            <div className="pt-1 border-t border-line font-mono text-[10px] font-bold text-accent">
+              Official Stamp: NRS IRN NRS-NG-2026-8841209 (Cleared)
+            </div>
+          )}
         </div>
       </div>
 
-      {/* NRS IRN Clearance Record */}
-      <div className={`bg-surface rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${ringFor(activeStep === 2)}`}>
-        <div className="space-y-0.5">
-          <div className="font-bold text-ink">NRS E-Invoice Clearance (IRN)</div>
-          <div className="font-mono text-[10.5px] text-ink-muted">
-            {irnRecorded ? 'IRN: NRS-NG-2026-8841209 | Cleared' : 'Status: Pending optional NRS IRN'}
+      {/* Steps 2-5: Order Invoice Row Actions (NRS JSON -> Submit to NRS -> Record IRN -> Download Stamped PDF) */}
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep >= 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-ink">Order Invoice Actions (BS-INV-2026-014)</div>
+            <div className="text-[10.5px] text-ink-muted">
+              {pdfDownloaded
+                ? 'Signed PDF downloaded with NRS IRN stamp included.'
+                : irnRecorded
+                ? 'IRN saved. Click Download PDF to get the stamped invoice.'
+                : jsonDownloaded
+                ? 'BS-INV-2026-014-NRS-UBL.json exported! Upload to NRS/accountant, then paste IRN below.'
+                : 'Export NRS JSON for clearance, or download the commercial PDF directly.'}
+            </div>
           </div>
+          <StatusBadge
+            tone={irnRecorded ? 'success' : jsonDownloaded ? 'info' : 'neutral'}
+            label={irnRecorded ? 'IRN cleared' : jsonDownloaded ? 'JSON exported' : 'Issued'}
+          />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setIrnRecorded(true);
-            onStepHint?.(2);
-          }}
-          className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
-        >
-          {irnRecorded ? 'IRN recorded' : 'Record NRS clearance'}
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setJsonDownloaded(true);
+              onStepHint?.(2);
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold ${
+              activeStep === 2 || activeStep === 3
+                ? 'bg-tint border-brand text-accent'
+                : 'border-line-strong bg-surface-soft text-ink'
+            }`}
+          >
+            <Download className="w-3 h-3" />
+            <span>{jsonDownloaded ? 'NRS JSON downloaded' : 'NRS JSON (UBL 2.1)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setJsonDownloaded(true);
+              setIrnRecorded(true);
+              onStepHint?.(4);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            {irnRecorded ? 'IRN saved (NRS-NG-2026-8841209)' : 'Record NRS IRN'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPdfDownloaded(true);
+              onStepHint?.(4);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface-soft text-[11px] font-bold text-ink"
+          >
+            <FileText className="w-3 h-3 text-accent" />
+            <span>{pdfDownloaded ? 'Stamped PDF ready' : 'Download PDF'}</span>
+          </button>
+        </div>
       </div>
     </DeviceFrame>
   );
@@ -784,11 +838,13 @@ const OrdersMilestonesSim: React.FC<{
   ] as const;
 
   const [stageIdx, setStageIdx] = useState(2);
+  const [customerVisible, setCustomerVisible] = useState(true);
   const [trackingSaved, setTrackingSaved] = useState(false);
 
-  const dirty = stageIdx !== 2 || trackingSaved;
+  const dirty = stageIdx !== 2 || !customerVisible || trackingSaved;
   const reset = () => {
     setStageIdx(2);
+    setCustomerVisible(true);
     setTrackingSaved(false);
   };
 
@@ -826,7 +882,19 @@ const OrdersMilestonesSim: React.FC<{
             </button>
           ))}
         </div>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={customerVisible}
+              onChange={(e) => {
+                setCustomerVisible(e.target.checked);
+                onStepHint?.(1);
+              }}
+              className="w-3.5 h-3.5 accent-[#2A238C]"
+            />
+            <span>{customerVisible ? 'Customer-visible (emails client)' : 'Internal-only staff note'}</span>
+          </label>
           <button
             type="button"
             disabled={stageIdx >= stages.length - 1}
@@ -836,7 +904,7 @@ const OrdersMilestonesSim: React.FC<{
             }}
             className="px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold disabled:opacity-50"
           >
-            Record next milestone (emails client)
+            Record next milestone
           </button>
         </div>
       </div>
@@ -1148,6 +1216,11 @@ const SuppliersVaultSim: React.FC<{
               ? 'WeChat: wxid_powermax88 | +86 138-0013-8000 | export@powermax.cn'
               : 'WeChat: •••••••••• | Phone: +86 •••-••••-•••• | Email: •••••@••••.cn'}
           </div>
+          {revealed && (
+            <div className="text-[10px] text-ink-muted">
+              Reason logged: "Confirming inverter QC schedule for BS-ORD-100021" | Owner bell alert sent.
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <button

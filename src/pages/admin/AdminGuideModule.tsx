@@ -171,21 +171,24 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     id: 'invoices-nrs-tax',
     simulatorId: 'invoices-nrs-tax',
     category: 'finance',
-    title: '4. NRS Tax Profile, Invoice Re-Issue & IRN Clearance',
-    summary: 'Configure VAT/TIN rules for Tax Invoices, manually issue order PDFs, and log NRS e-invoice IRNs.',
+    title: '4. NRS Tax Profile, NRS JSON Export & IRN Clearance',
+    summary: 'Configure VAT/TIN rules, download NRS UBL JSON for your accountant/NRS portal, and stamp the approved IRN onto the PDF.',
     roles: ['owner', 'admin', 'finance'],
     routeTo: '/admin/payments',
     routeLabel: 'Open NRS Tax Profile',
     icon: FileSpreadsheet,
     steps: [
-      'Open Payments & Banks -> NRS Company Tax Profile to maintain legal business name, TIN, RC number, address, and VAT percentage.',
-      'Understand automatic PDF titles: when VAT is 0%, PDFs display INVOICE; when VAT > 0%, PDFs automatically display TAX INVOICE with TIN and VAT breakdown.',
-      'Inside any Order (/admin/orders/BS-ORD-...), Finance can manually issue or regenerate an order Invoice PDF and record the NRS E-Invoice IRN clearance reference once cleared.',
+      'Open Payments & Banks -> NRS Company Tax Profile to save legal business name, NRS Tax ID (TIN), CAC RC number, office address, and VAT status (0% = INVOICE; VAT > 0% = TAX INVOICE with VAT breakdown).',
+      'Open the Order (/admin/orders/BS-ORD-...) under Official Invoices & Receipts. If an invoice has not been issued yet, click Issue Invoice.',
+      'Click NRS JSON on the invoice row to download the standardized UBL 2.1 file (BS-INV-...-NRS-UBL.json) ready for your accountant or NRS Merchant Buyer Solution (MBS) / Access Point Provider portal.',
+      'Upload or submit that NRS JSON file to NRS to clear the invoice and receive the official Invoice Reference Number (IRN) and optional Cryptographic Stamp ID (CSID).',
+      'Return to the invoice row in BesideShop, click Record NRS IRN, paste the approved IRN (and optional CSID), and click Save IRN. The next Download PDF click automatically stamps the official NRS IRN onto the invoice PDF.',
     ],
     rules: [
-      'Every issued PDF Invoice and Receipt is stored privately in Cloudinary and served to clients via temporary signed download links.',
+      'Not VAT-registered or not yet required to submit live NRS e-invoices? Leave VAT unchecked (0%) and skip Steps 3 to 5; BesideShop still issues clean commercial INVOICE PDFs automatically.',
+      'Every issued PDF Invoice and Receipt is stored privately in Cloudinary and served via temporary signed links.',
     ],
-    keywords: ['nrs', 'tax', 'vat', 'tin', 'irn', 'invoice', 'tax invoice', 'clearance', 'pdf', 'regenerate'],
+    keywords: ['nrs', 'tax', 'vat', 'tin', 'irn', 'csid', 'json', 'ubl', 'invoice', 'tax invoice', 'clearance', 'accountant', 'pdf'],
   },
   {
     id: 'orders-milestones-tracking',
@@ -199,8 +202,9 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     icon: Package,
     steps: [
       'Open any Order (BS-ORD) in /admin/orders and record each fulfilment milestone (Paid -> Sourcing -> Production -> Origin Warehouse -> Inspection -> Shipping -> Customs -> Out for Delivery -> Delivered).',
-      'Write a clear customer-visible milestone title and summary. Saving automatically updates the customer timeline and sends a milestone notification email.',
+      'Choose whether the milestone is Customer-visible (updates the client timeline and sends a notification email) or Internal-only (saved strictly for staff operations without emailing the buyer).',
       'Fill in Origin country, Origin warehouse location, Carrier name, Tracking number, and Estimated arrival date in the Logistics card, then click Save logistics to update both the client portal and the public /track page.',
+      'Scroll down on the same Order page anytime to inspect Frozen accepted quotation lines, view Payment proofs, or download Official Receipts (BS-RCP-...) via temporary signed PDF links.',
     ],
     rules: [
       'Always double-check tracking numbers and carrier names before saving because customers can look them up directly on /track.',
@@ -262,7 +266,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     steps: [
       'Add verified factories with country, categories, and operational notes (MOQ, lead time, quality history) so sourcing agents can compare options cleanly.',
       'Keep sensitive factory phone numbers, WeChat IDs, WhatsApp handles, and direct contact emails inside the Owner Contact Vault.',
-      'Owner only: issue a time-limited Access Grant to a specific staff member when needed, revoke grants anytime, and inspect every contact reveal in the permanent reveal log.',
+      'Owner only: issue a time-limited Access Grant to a specific staff member when needed and revoke grants anytime. Every staff contact reveal requires typing a stated business reason, triggers an instant Owner bell notification, and writes permanently to the Supplier Vault Reveal Log.',
     ],
     rules: [
       'Never paste private factory phone or WeChat contacts into customer-visible notes or chat messages.',
@@ -300,7 +304,8 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     routeLabel: 'Open Analytics',
     icon: Lock,
     steps: [
-      'In Pricing settings (/admin/pricing), Owner and Operations Admin can edit published fee tiers; changes sync immediately to the homepage Fee Calculator and /pricing. Track revenue, conversion, and turnaround KPIs in /admin/analytics.',
+      'In Pricing settings (/admin/pricing), Owner and Operations Admin can add, edit, reorder, or deactivate published fee tiers; changes sync immediately to the homepage Fee Calculator and /pricing.',
+      'In Analytics (/admin/analytics), track order volume by category, customer verified savings, and the staff-only Supplier Performance table (auto-populated whenever agents link a supplier in Quote Builder).',
       'Owner only in Staff & RBAC (/admin/staff): add staff by email with a least-privilege role, update roles when duties change, and deactivate departing staff immediately.',
       'Use Audit log (/admin/audit-log) weekly to verify quote sends, payment confirmations, bank updates, KYB decisions, staff changes, and vault reveals.',
     ],
