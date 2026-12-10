@@ -25,6 +25,7 @@ import {
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlock.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
 import { Button } from '../../components/ui/Button.tsx';
+import { AdminSupplierBidsPanel } from './AdminSupplierBidsPanel.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { hasAdminPermission } from '../../lib/rbac.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
@@ -64,6 +65,7 @@ export const AdminSuppliersPage: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [countryFilter, setCountryFilter] = useState<string>('all');
+  const [activeSupplierTab, setActiveSupplierTab] = useState<'directory' | 'bids'>('directory');
 
   // Owner Vault Add/Edit Form state
   const [formOpen, setFormOpen] = useState(false);
@@ -512,6 +514,36 @@ export const AdminSuppliersPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Directory vs Bid Comparison Matrix Switcher */}
+      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveSupplierTab('directory')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+            activeSupplierTab === 'directory'
+              ? 'bg-brand text-brand-ink'
+              : 'bg-surface text-ink-muted border border-line hover:text-ink'
+          }`}
+        >
+          Supplier Directory & Owner Vault ({suppliers.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSupplierTab('bids')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+            activeSupplierTab === 'bids'
+              ? 'bg-brand text-brand-ink'
+              : 'bg-surface text-ink-muted border border-line hover:text-ink'
+          }`}
+        >
+          Supplier Bid Comparison Matrix
+        </button>
+      </div>
+
+      {activeSupplierTab === 'bids' ? (
+        <AdminSupplierBidsPanel suppliers={suppliers} />
+      ) : (
+      <>
       {/* Security Architecture Callout */}
       <div className="bg-surface rounded-xl border border-line p-4 flex items-start gap-3">
         <div className="w-9 h-9 rounded-lg bg-surface-soft border border-line flex items-center justify-center flex-shrink-0">
@@ -1416,6 +1448,8 @@ export const AdminSuppliersPage: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+      </>
       )}
     </div>
   );

@@ -31,6 +31,7 @@ interface QuoteComparisonPanelProps {
   requestReference: string;
   quotes: FullQuote[];
   existingOrderReference?: string | null;
+  canDecideAsCustomer?: boolean;
   onOrderCreated: (orderReference: string) => void;
   onQuoteUpdated: () => Promise<void> | void;
 }
@@ -50,6 +51,7 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
   requestReference,
   quotes,
   existingOrderReference = null,
+  canDecideAsCustomer = true,
   onOrderCreated,
   onQuoteUpdated,
 }) => {
@@ -106,7 +108,8 @@ export const QuoteComparisonPanel: React.FC<QuoteComparisonPanelProps> = ({
   const effectiveStatus = getEffectiveQuoteStatus(activeQuote);
   const statusMeta = QUOTE_STATUS_META[effectiveStatus];
   const expired = isQuoteExpired(activeQuote);
-  const canDecide = activeQuote.status === 'sent' && !expired && !existingOrderReference;
+  const canDecide =
+    canDecideAsCustomer && activeQuote.status === 'sent' && !expired && !existingOrderReference;
 
   const handleConfirmAccept = async () => {
     if (!selectedOption) return;

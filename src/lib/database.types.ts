@@ -895,3 +895,153 @@ export interface ExpenditureDocumentRow {
   created_at: string;
   updated_at: string;
 }
+
+export type MasterShipmentMode = 'air' | 'sea_fcl' | 'sea_lcl' | 'courier';
+
+export type MasterShipmentStatus =
+  | 'consolidating'
+  | 'departed_origin'
+  | 'in_transit'
+  | 'arrived_nigeria'
+  | 'customs_clearance'
+  | 'released'
+  | 'delivered';
+
+export type RegulatoryClearanceStatus = 'not_required' | 'pending' | 'cleared';
+
+export type LandedCostDriver = 'cbm' | 'weight' | 'fob_value' | 'equal';
+
+export interface MasterShipmentRow {
+  id: string;
+  reference: string;
+  title: string;
+  shipping_mode: MasterShipmentMode;
+  origin_country: string;
+  origin_port_or_hub: string;
+  destination_port: string;
+  carrier_name: string;
+  vessel_or_flight: string;
+  master_bill_or_awb: string;
+  container_number: string;
+  status: MasterShipmentStatus;
+  etd_date: string | null;
+  eta_date: string | null;
+  berth_arrival_at: string | null;
+  terminal_name: string;
+  terminal_free_days: number;
+  detention_free_days: number;
+  form_m_number: string;
+  paar_number: string;
+  customs_sgd_number: string;
+  hs_codes_verified: boolean;
+  ccvo_ready: boolean;
+  marine_insurance_ready: boolean;
+  soncap_status: RegulatoryClearanceStatus;
+  nafdac_status: RegulatoryClearanceStatus;
+  freight_pool_ngn_minor: number;
+  duty_clearing_pool_ngn_minor: number;
+  freight_allocation_driver: LandedCostDriver;
+  duty_allocation_driver: LandedCostDriver;
+  last_allocated_at: string | null;
+  notes: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ShipmentOrderAllocationRow {
+  id: string;
+  shipment_id: string;
+  order_id: string;
+  cbm_milli: number;
+  weight_grams: number;
+  fob_value_ngn_minor: number;
+  hs_code: string;
+  allocated_freight_ngn_minor: number;
+  allocated_duty_clearing_ngn_minor: number;
+  allocated_total_ngn_minor: number;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SupplierIncoterm = 'EXW' | 'FOB' | 'CIF' | 'DDP' | 'LOCAL';
+
+export interface SupplierBidRow {
+  id: string;
+  request_id: string;
+  supplier_id: string;
+  currency: ExpenditureCurrency;
+  unit_cost_minor: number;
+  total_cost_minor: number;
+  fx_rate_to_ngn_scaled: number;
+  ngn_equivalent_minor: number;
+  moq: number;
+  lead_time_days: number;
+  incoterm: SupplierIncoterm;
+  quality_tier: string;
+  notes: string;
+  is_selected: boolean;
+  selected_by: string | null;
+  selected_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type LedgerAccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+
+export type LedgerSourceType =
+  | 'manual'
+  | 'customer_payment'
+  | 'ap_disbursement'
+  | 'reversal'
+  | 'adjustment';
+
+export interface LedgerAccountRow {
+  id: string;
+  code: string;
+  name: string;
+  account_type: LedgerAccountType;
+  currency_code: ExpenditureCurrency;
+  is_system: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LedgerPeriodLockRow {
+  period_ym: string;
+  locked_by: string;
+  lock_note: string;
+  locked_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LedgerJournalRow {
+  id: string;
+  journal_number: string;
+  idempotency_key: string;
+  entry_date: string;
+  description: string;
+  source_type: LedgerSourceType;
+  source_id: string | null;
+  reversed_journal_id: string | null;
+  metadata: Record<string, unknown>;
+  posted_by: string | null;
+  posted_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LedgerPostingRow {
+  id: string;
+  journal_id: string;
+  account_id: string;
+  currency_code: ExpenditureCurrency;
+  amount_minor: number;
+  line_memo: string;
+  created_at: string;
+  updated_at: string;
+}

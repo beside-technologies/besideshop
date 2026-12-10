@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from '../ui/StateBlock.tsx';
 import { Button, LinkButton } from '../ui/Button.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
+import { buildCustomerOwnershipOrFilter } from '../../lib/customerScope.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import { formatMinorMoney } from '../../lib/requestValidation.ts';
 import { ORDER_STATUS_META, SHIPPING_MODE_LABELS } from '../../lib/quoteValidation.ts';
@@ -29,40 +30,72 @@ import type {
 } from '../../lib/database.types.ts';
 
 export const ProcurementAnalyticsModule: React.FC = () => {
-  const { user } = useAuth();
+  const { user, organization } = useAuth();
 
   const dataQuery = useQuery({
-    queryKey: ['customer-procurement-analytics', user?.id],
+    queryKey: ['customer-procurement-analytics', user?.id, organization?.id],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
 
-      const [
-        { data: requests, error: rErr },
-        { data: requestItems, error: riErr },
-        { data: orders, error: oErr },
-        { data: payments, error: pErr },
-        { data: quoteOptions },
-      ] = await Promise.all([
-        supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(200),
-        supabase.from('request_items').select('*').limit(500),
-        supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(200),
-        supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(300),
-        supabase.from('quote_options').select('*').limit(500),
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
+      const [{ data: requests, error: rErr }, { data: orders, error: oErr }] = await Promise.all([
+        supabase
+          .from('requests')
+          .select('*')
+          .or(ownerFilter)
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('orders')
+          .select('*')
+          .or(ownerFilter)
+          .order('created_at', { ascending: false })
+          .limit(200),
       ]);
 
       if (rErr) throw new Error(rErr.message);
-      if (riErr) throw new Error(riErr.message);
       if (oErr) throw new Error(oErr.message);
-      if (pErr) throw new Error(pErr.message);
+
+      const ownRequests = (requests as RequestRow[]) ?? [];
+      const ownOrders = (orders as OrderRow[]) ?? [];
+      const ownRequestIds = ownRequests.map((r) => r.id);
+      const ownOrderIds = ownOrders.map((o) => o.id);
+
+      const [riRes, pRes, qRes] = await Promise.all([
+        ownRequestIds.length > 0
+          ? supabase.from('request_items').select('*').in('request_id', ownRequestIds).limit(500)
+          : Promise.resolve({ data: [], error: null }),
+        ownOrderIds.length > 0
+          ? supabase
+              .from('payments')
+              .select('*')
+              .in('order_id', ownOrderIds)
+              .order('created_at', { ascending: false })
+              .limit(300)
+          : Promise.resolve({ data: [], error: null }),
+        ownRequestIds.length > 0
+          ? supabase.from('quotes').select('id').in('request_id', ownRequestIds).limit(500)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      if (riRes.error) throw new Error(riRes.error.message);
+      if (pRes.error) throw new Error(pRes.error.message);
+      if (qRes.error) throw new Error(qRes.error.message);
+
+      const ownQuoteIds = ((qRes.data as Array<{ id: string }>) ?? []).map((q) => q.id);
+      const qoRes =
+        ownQuoteIds.length > 0
+          ? await supabase.from('quote_options').select('*').in('quote_id', ownQuoteIds).limit(500)
+          : { data: [], error: null };
 
       return {
-        requests: (requests as RequestRow[]) ?? [],
-        requestItems: (requestItems as RequestItemRow[]) ?? [],
-        orders: (orders as OrderRow[]) ?? [],
-        payments: (payments as PaymentRow[]) ?? [],
-        quoteOptions: (quoteOptions as QuoteOptionRow[]) ?? [],
+        requests: ownRequests,
+        requestItems: (riRes.data as RequestItemRow[]) ?? [],
+        orders: ownOrders,
+        payments: (pRes.data as PaymentRow[]) ?? [],
+        quoteOptions: (qoRes.data as QuoteOptionRow[]) ?? [],
       };
     },
   });

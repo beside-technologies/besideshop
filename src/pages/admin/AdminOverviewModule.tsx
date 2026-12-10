@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowRight,
@@ -8,6 +8,8 @@ import {
   ClipboardList,
   Clock,
   CreditCard,
+  Loader2,
+  Mail,
   Package,
   RefreshCw,
   ShieldCheck,
@@ -24,11 +26,14 @@ import { getSupabaseClient } from '../../lib/supabase.ts';
 import { formatNaira } from '../../lib/pricing.ts';
 import { formatMinorMoney } from '../../lib/requestValidation.ts';
 import { CRM_ACTIVE_STAGES, computeWeightedPipeline } from '../../lib/crm.ts';
+import { computeShipmentDemurrageStatus } from '../../lib/erpLogisticsLedger.ts';
 import type {
   CrmLeadRow,
   CrmTaskRow,
   ExpenditureRequestRow,
   KybSubmissionRow,
+  MasterShipmentRow,
+  MessageRow,
   OrderRow,
   PaymentRow,
   PublicInquiryRow,
@@ -46,12 +51,24 @@ interface SlaAlert {
 
 export const AdminOverviewPage: React.FC = () => {
   const { staffRole, staffMember } = useAuth();
+  const queryClient = useQueryClient();
 
   const canReadPayments = hasAdminPermission(staffRole, 'payments:read');
   const canReadPayouts = hasAdminPermission(staffRole, 'payouts:read');
   const canReadKyb = hasAdminPermission(staffRole, 'kyb:read');
   const canReadCrm = hasAdminPermission(staffRole, 'crm:read');
   const canManageCrm = hasAdminPermission(staffRole, 'crm:manage');
+  const canTriggerChatReminders =
+    staffRole === 'owner' ||
+    staffRole === 'admin' ||
+    staffRole === 'sourcing_agent' ||
+    staffRole === 'support';
+
+  const [sendingReminders, setSendingReminders] = useState(false);
+  const [reminderFeedback, setReminderFeedback] = useState<{
+    tone: 'success' | 'danger';
+    text: string;
+  } | null>(null);
 
   const overviewQuery = useQuery({
     queryKey: ['admin-erp-overview', staffRole],
@@ -59,8 +76,18 @@ export const AdminOverviewPage: React.FC = () => {
       const supabase = getSupabaseClient();
       if (!supabase) throw new Error('Supabase client is not configured.');
 
-      const [reqRes, inqRes, ordRes, payRes, kybRes, crmLeadsRes, crmTasksRes, apBillsRes] =
-        await Promise.all([
+      const [
+        reqRes,
+        inqRes,
+        ordRes,
+        payRes,
+        kybRes,
+        crmLeadsRes,
+        crmTasksRes,
+        apBillsRes,
+        shipRes,
+        recentMsgsRes,
+      ] = await Promise.all([
           supabase
             .from('requests')
             .select('id, reference, title, category, delivery_city, status, created_at')
@@ -113,6 +140,17 @@ export const AdminOverviewPage: React.FC = () => {
                 .in('status', ['pending_approval', 'approved', 'partially_paid', 'paid'])
                 .limit(300)
             : Promise.resolve({ data: [], error: null }),
+          supabase
+            .from('master_shipments')
+            .select('id, reference, title, status, berth_arrival_at, terminal_free_days, detention_free_days')
+            .in('status', ['arrived_nigeria', 'customs_clearance'])
+            .limit(100),
+          supabase
+            .from('messages')
+            .select('id, request_id, order_id, sender_is_staff, reminder_email_sent_at, created_at')
+            .gte('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString())
+            .order('created_at', { ascending: true })
+            .limit(500),
         ]);
 
       if (reqRes.error) throw new Error(reqRes.error.message);
@@ -126,6 +164,10 @@ export const AdminOverviewPage: React.FC = () => {
         apBillsRes.error &&
           /relation .*expenditure_requests.* does not exist|schema cache/i.test(apBillsRes.error.message)
       );
+      const shipNeedsMigration = Boolean(
+        shipRes.error &&
+          /relation .*master_shipments.* does not exist|schema cache/i.test(shipRes.error.message)
+      );
 
       return {
         requests: (reqRes.data as RequestRow[]) ?? [],
@@ -136,6 +178,8 @@ export const AdminOverviewPage: React.FC = () => {
         crmLeads: crmNeedsMigration ? [] : ((crmLeadsRes.data as CrmLeadRow[]) ?? []),
         crmTasks: crmNeedsMigration ? [] : ((crmTasksRes.data as CrmTaskRow[]) ?? []),
         apBills: apNeedsMigration ? [] : ((apBillsRes.data as ExpenditureRequestRow[]) ?? []),
+        portShipments: shipNeedsMigration ? [] : ((shipRes.data as MasterShipmentRow[]) ?? []),
+        recentMessages: recentMsgsRes.error ? [] : ((recentMsgsRes.data as MessageRow[]) ?? []),
         crmNeedsMigration,
       };
     },
@@ -257,6 +301,57 @@ export const AdminOverviewPage: React.FC = () => {
       }
     }
 
+    const demurrageAtRisk = data.portShipments.filter(
+      (s) => computeShipmentDemurrageStatus(s, nowMs).needsAlert
+    );
+    if (demurrageAtRisk.length > 0) {
+      const hasOverdue = demurrageAtRisk.some(
+        (s) => computeShipmentDemurrageStatus(s, nowMs).tone === 'danger'
+      );
+      alerts.push({
+        id: 'sla-port-demurrage',
+        tone: hasOverdue ? 'danger' : 'warning',
+        title: `${demurrageAtRisk.length} Nigeria port ${demurrageAtRisk.length === 1 ? 'shipment faces' : 'shipments face'} demurrage risk`,
+        detail:
+          'Complete Form M / PAAR / Customs SGD release immediately to prevent terminal storage and container detention charges.',
+        actionLabel: 'Open Shipments & Customs',
+        to: '/admin/shipments',
+      });
+    }
+
+    const threadLatestByKey = new Map<
+      string,
+      { latestStaffUnremindedAt: number | null; latestCustomerReplyAt: number | null }
+    >();
+    const reminderCutoffMs = nowMs - 12 * hourMs;
+    for (const m of data.recentMessages) {
+      const key = m.order_id ? `order:${m.order_id}` : m.request_id ? `request:${m.request_id}` : '';
+      if (!key) continue;
+      const ts = new Date(m.created_at).getTime();
+      const bucket = threadLatestByKey.get(key) ?? {
+        latestStaffUnremindedAt: null,
+        latestCustomerReplyAt: null,
+      };
+      if (m.sender_is_staff) {
+        if (!m.reminder_email_sent_at && ts <= reminderCutoffMs) {
+          bucket.latestStaffUnremindedAt = Math.max(bucket.latestStaffUnremindedAt ?? 0, ts);
+        }
+      } else {
+        bucket.latestCustomerReplyAt = Math.max(bucket.latestCustomerReplyAt ?? 0, ts);
+      }
+      threadLatestByKey.set(key, bucket);
+    }
+
+    let waitingChatReminderThreads = 0;
+    for (const b of threadLatestByKey.values()) {
+      if (
+        b.latestStaffUnremindedAt !== null &&
+        (b.latestCustomerReplyAt === null || b.latestCustomerReplyAt <= b.latestStaffUnremindedAt)
+      ) {
+        waitingChatReminderThreads += 1;
+      }
+    }
+
     return {
       activeRequestsCount: activeRequests.length,
       totalRequestsCount: data.requests.length,
@@ -266,9 +361,55 @@ export const AdminOverviewPage: React.FC = () => {
       crmSummary,
       openTasksCount: data.crmTasks.length,
       overdueTasksCount: overdueTasks.length,
+      waitingChatReminderThreads,
       alerts,
     };
-  }, [canReadCrm, canReadKyb, canReadPayments, overviewQuery.data]);
+  }, [canReadCrm, canReadKyb, canReadPayments, canReadPayouts, overviewQuery.data]);
+
+  const handleSendPendingChatReminders = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    setSendingReminders(true);
+    setReminderFeedback(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('send-unread-chat-reminders', {
+        body: {},
+      });
+      if (error) {
+        setReminderFeedback({
+          tone: 'danger',
+          text: `Unable to run reminder function: ${error.message}. Make sure send-unread-chat-reminders is deployed in Supabase Edge Functions.`,
+        });
+        return;
+      }
+      const res = (data as {
+        emailsSent?: number;
+        alreadyRepliedMarked?: number;
+        failed?: number;
+        errors?: string[];
+      } | null) ?? {};
+
+      await queryClient.invalidateQueries({ queryKey: ['admin-erp-overview'] });
+      if ((res.failed ?? 0) > 0) {
+        setReminderFeedback({
+          tone: 'danger',
+          text: `Sent ${res.emailsSent ?? 0}, failed ${res.failed}: ${(res.errors ?? []).join(' | ')}`,
+        });
+      } else {
+        setReminderFeedback({
+          tone: 'success',
+          text: `Sent ${res.emailsSent ?? 0} reminder ${(res.emailsSent ?? 0) === 1 ? 'email' : 'emails'} (${res.alreadyRepliedMarked ?? 0} already-replied threads cleared).`,
+        });
+      }
+    } catch (err) {
+      setReminderFeedback({
+        tone: 'danger',
+        text: err instanceof Error ? err.message : 'Unable to send chat reminders.',
+      });
+    } finally {
+      setSendingReminders(false);
+    }
+  };
 
   if (overviewQuery.isLoading) {
     return <LoadingState label="Loading ERP command overview..." />;
@@ -337,6 +478,48 @@ export const AdminOverviewPage: React.FC = () => {
               </p>
             </div>
           </div>
+        </div>
+      )}
+
+      {reminderFeedback && (
+        <div
+          role={reminderFeedback.tone === 'danger' ? 'alert' : 'status'}
+          className={`${
+            reminderFeedback.tone === 'danger' ? 'status-danger' : 'status-success'
+          } rounded-xl border px-4 py-3 text-xs sm:text-sm`}
+        >
+          {reminderFeedback.text}
+        </div>
+      )}
+
+      {canTriggerChatReminders && stats.waitingChatReminderThreads > 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+          <div className="flex items-start gap-2.5">
+            <Mail className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+            <div>
+              <div className="font-bold text-ink">
+                {stats.waitingChatReminderThreads} client chat{' '}
+                {stats.waitingChatReminderThreads === 1 ? 'thread has' : 'threads have'} gone over 12 hours without a customer reply
+              </div>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Trigger pending reminder emails now, or enable hourly Supabase pg_cron so reminders go out automatically every hour.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={sendingReminders}
+            onClick={() => void handleSendPendingChatReminders()}
+            className="!min-h-[36px] !px-3.5 !py-1.5 !text-xs flex-shrink-0"
+          >
+            {sendingReminders ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Mail className="w-3.5 h-3.5" />
+            )}
+            <span>Send 12h reminders now</span>
+          </Button>
         </div>
       )}
 

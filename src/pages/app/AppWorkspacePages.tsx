@@ -34,6 +34,10 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateB
 import { Button, LinkButton } from '../../components/ui/Button.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
+import {
+  buildCustomerOwnershipOrFilter,
+  isOwnCustomerRecord,
+} from '../../lib/customerScope.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
 import { getOfficialOrderDocumentUrl, getSignedDownloadUrl } from '../../lib/storage.ts';
 import {
@@ -129,44 +133,58 @@ export const DashboardPage: React.FC = () => {
   const profileIncomplete = !profile?.full_name?.trim() || !profile?.phone?.trim();
 
   const summaryQuery = useQuery({
-    queryKey: ['customer-dashboard-summary', user?.id],
+    queryKey: ['customer-dashboard-summary', user?.id, organization?.id],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
+
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
 
       const [
         { data: recentRows, error: reqErr },
+        { data: ownReqIdsRows, error: ownIdsErr },
         { count: openRequestsCount },
-        { count: awaitingQuotesCount },
         { count: activeOrdersCount },
       ] = await Promise.all([
         supabase
           .from('requests')
           .select('*, request_items(quantity, unit, currency)')
+          .or(ownerFilter)
           .order('created_at', { ascending: false })
           .limit(5),
+        supabase.from('requests').select('id').or(ownerFilter).limit(500),
         supabase
           .from('requests')
           .select('id', { count: 'exact', head: true })
+          .or(ownerFilter)
           .in('status', ['submitted', 'sourcing', 'quoted']),
-        supabase
-          .from('quotes')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'sent')
-          .gt('valid_until', new Date().toISOString()),
         supabase
           .from('orders')
           .select('id', { count: 'exact', head: true })
+          .or(ownerFilter)
           .not('status', 'in', '("delivered","cancelled")'),
       ]);
 
       if (reqErr) throw new Error(reqErr.message);
+      if (ownIdsErr) throw new Error(ownIdsErr.message);
+
+      const ownRequestIds = ((ownReqIdsRows as Array<{ id: string }>) ?? []).map((r) => r.id);
+      let awaitingQuotesCount = 0;
+      if (ownRequestIds.length > 0) {
+        const { count } = await supabase
+          .from('quotes')
+          .select('id', { count: 'exact', head: true })
+          .in('request_id', ownRequestIds)
+          .eq('status', 'sent')
+          .gt('valid_until', new Date().toISOString());
+        awaitingQuotesCount = count ?? 0;
+      }
 
       return {
         recentRequests: ((recentRows as RequestWithItems[]) ?? []).map(mapToProcurementRequest),
         openRequestsCount: openRequestsCount ?? 0,
-        awaitingQuotesCount: awaitingQuotesCount ?? 0,
+        awaitingQuotesCount,
         activeOrdersCount: activeOrdersCount ?? 0,
       };
     },
@@ -301,18 +319,20 @@ export const DashboardPage: React.FC = () => {
 
 export const RequestsRoutePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, organization } = useAuth();
 
   const requestsQuery = useQuery<ProcurementRequest[]>({
-    queryKey: ['customer-requests', user?.id],
+    queryKey: ['customer-requests', user?.id, organization?.id],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
 
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
       const { data, error } = await supabase
         .from('requests')
         .select('*, request_items(quantity, unit, currency)')
+        .or(ownerFilter)
         .order('created_at', { ascending: false });
 
       if (error) throw new Error(error.message);
@@ -376,20 +396,23 @@ export const NewRequestPage: React.FC = () => {
 export const RequestDetailRoutePage: React.FC = () => {
   const navigate = useNavigate();
   const { reference } = useParams();
-  const { user, profile, organization } = useAuth();
+  const { user, profile, organization, isStaff } = useAuth();
   const queryClient = useQueryClient();
 
   const detailQuery = useQuery<RequestDetailData | null>({
-    queryKey: ['customer-request-detail', user?.id, reference],
+    queryKey: ['customer-request-detail', user?.id, organization?.id, reference],
     enabled: Boolean(user?.id && reference),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
 
+      // Strictly scope Customer Portal to the signed-in user's own requests (never other clients' requests even for staff)
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
       const { data: reqRow, error: reqErr } = await supabase
         .from('requests')
         .select('*')
         .eq('reference', reference ?? '')
+        .or(ownerFilter)
         .maybeSingle();
 
       if (reqErr) throw new Error(reqErr.message);
@@ -512,6 +535,26 @@ export const RequestDetailRoutePage: React.FC = () => {
     ]);
   };
 
+  if (!detailQuery.data && isStaff && reference) {
+    return (
+      <div className="max-w-2xl mx-auto bg-surface rounded-xl border border-line p-8 text-center space-y-4">
+        <h1 className="text-xl font-bold text-ink">Client requests belong in the Admin console</h1>
+        <p className="text-sm text-ink-muted">
+          The Customer Portal only displays your own personal requests. To inspect or quote client request{' '}
+          <span className="font-mono font-bold text-ink">{reference}</span>, open it in the Admin Console. Staff cannot accept or decline quotes on behalf of a client.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <LinkButton to={`/admin/requests/${encodeURIComponent(reference)}`} variant="primary">
+            Open in Admin Console
+          </LinkButton>
+          <Button variant="secondary" onClick={() => navigate('/app/requests')}>
+            Back to my requests
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <RequestDetailPage
       detail={detailQuery.data ?? null}
@@ -528,18 +571,20 @@ export const RequestDetailRoutePage: React.FC = () => {
 };
 
 export const OrdersPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, organization } = useAuth();
   const navigate = useNavigate();
 
   const ordersQuery = useQuery<OrderRow[]>({
-    queryKey: ['customer-orders', user?.id],
+    queryKey: ['customer-orders', user?.id, organization?.id],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
       const { data, error } = await supabase
         .from('orders')
         .select('*')
+        .or(ownerFilter)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
       return (data as OrderRow[]) ?? [];
@@ -616,20 +661,22 @@ export const OrdersPage: React.FC = () => {
 export const OrderDetailPage: React.FC = () => {
   const { reference } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, organization, isStaff } = useAuth();
   const queryClient = useQueryClient();
 
   const orderQuery = useQuery({
-    queryKey: ['customer-order-detail', user?.id, reference],
+    queryKey: ['customer-order-detail', user?.id, organization?.id, reference],
     enabled: Boolean(user?.id && reference),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
 
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
       const { data: orderRow, error: ordErr } = await supabase
         .from('orders')
         .select('*')
         .eq('reference', reference ?? '')
+        .or(ownerFilter)
         .maybeSingle();
 
       if (ordErr) throw new Error(ordErr.message);
@@ -759,6 +806,26 @@ export const OrderDetailPage: React.FC = () => {
   }
 
   if (!orderQuery.data) {
+    if (isStaff && reference) {
+      return (
+        <div className="max-w-2xl mx-auto bg-surface rounded-xl border border-line p-8 text-center space-y-4">
+          <h1 className="text-xl font-bold text-ink">Client orders belong in the Admin console</h1>
+          <p className="text-sm text-ink-muted">
+            The Customer Portal only shows your own personal orders. To manage client order{' '}
+            <span className="font-mono font-bold text-ink">{reference}</span>, open it inside the Admin Console.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <LinkButton to={`/admin/orders/${encodeURIComponent(reference)}`} variant="primary">
+              Open in Admin Console
+            </LinkButton>
+            <LinkButton to="/app/orders" variant="secondary">
+              Back to my orders
+            </LinkButton>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <EmptyState
         title="Order not found"
@@ -775,6 +842,7 @@ export const OrderDetailPage: React.FC = () => {
   const { order, milestones, evidence, sampleApprovals, invoice, payments, receipts } =
     orderQuery.data;
   const meta = ORDER_STATUS_META[order.status];
+  const canActAsCustomer = isOwnCustomerRecord(order, user?.id, organization?.id);
 
   const handleRefreshOrder = async () => {
     await Promise.all([
@@ -822,8 +890,13 @@ export const OrderDetailPage: React.FC = () => {
         milestones={milestones}
         evidence={evidence}
         sampleApprovals={sampleApprovals}
+        canActAsCustomer={canActAsCustomer}
         onOrderMutated={handleRefreshOrder}
-        onReorderCreated={(newRef) => navigate(`/app/requests/${encodeURIComponent(newRef)}`)}
+        onReorderCreated={
+          canActAsCustomer
+            ? (newRef) => navigate(`/app/requests/${encodeURIComponent(newRef)}`)
+            : undefined
+        }
       />
 
       {/* Live Official Invoice, Bank Transfer Proof Upload, and Official Receipts */}
@@ -832,6 +905,7 @@ export const OrderDetailPage: React.FC = () => {
         invoice={invoice}
         payments={payments}
         receipts={receipts}
+        canActAsCustomer={canActAsCustomer}
         onPaymentSubmitted={handleRefreshOrder}
       />
 
@@ -842,6 +916,7 @@ export const OrderDetailPage: React.FC = () => {
         ownerUserId={order.user_id}
         organizationId={order.organization_id}
         isStaffView={false}
+        canSend={canActAsCustomer}
         heading="Order messages"
       />
 
@@ -884,39 +959,67 @@ export const OrderDetailPage: React.FC = () => {
 };
 
 export const PaymentsPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, organization } = useAuth();
   const [tab, setTab] = useState<'invoices' | 'payments' | 'receipts'>('invoices');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const hubQuery = useQuery({
-    queryKey: ['customer-payments-hub', user?.id],
+    queryKey: ['customer-payments-hub', user?.id, organization?.id],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
+
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
+      const { data: orders, error: ordErr } = await supabase
+        .from('orders')
+        .select('id, reference, status, currency, snapshot_total_minor')
+        .or(ownerFilter);
+
+      if (ordErr) throw new Error(ordErr.message);
+
+      const ownOrders = (orders as Array<{ id: string; reference: string }>) ?? [];
+      const ownOrderIds = ownOrders.map((o) => o.id);
+      const orderRefById = new Map<string, string>();
+      for (const o of ownOrders) {
+        orderRefById.set(o.id, o.reference);
+      }
+
+      if (ownOrderIds.length === 0) {
+        return {
+          orderRefById,
+          invoices: [] as InvoiceRow[],
+          payments: [] as PaymentRow[],
+          receipts: [] as ReceiptRow[],
+        };
+      }
 
       const [
-        { data: orders, error: ordErr },
         { data: invoices, error: invErr },
         { data: payments, error: payErr },
         { data: receipts, error: recErr },
       ] = await Promise.all([
-        supabase.from('orders').select('id, reference, status, currency, snapshot_total_minor'),
-        supabase.from('invoices').select('*').order('created_at', { ascending: false }),
-        supabase.from('payments').select('*').order('created_at', { ascending: false }),
-        supabase.from('receipts').select('*').order('issued_at', { ascending: false }),
+        supabase
+          .from('invoices')
+          .select('*')
+          .in('order_id', ownOrderIds)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('payments')
+          .select('*')
+          .in('order_id', ownOrderIds)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('receipts')
+          .select('*')
+          .in('order_id', ownOrderIds)
+          .order('issued_at', { ascending: false }),
       ]);
 
-      if (ordErr) throw new Error(ordErr.message);
       if (invErr) throw new Error(invErr.message);
       if (payErr) throw new Error(payErr.message);
       if (recErr) throw new Error(recErr.message);
-
-      const orderRefById = new Map<string, string>();
-      for (const o of (orders as Array<{ id: string; reference: string }>) ?? []) {
-        orderRefById.set(o.id, o.reference);
-      }
 
       return {
         orderRefById,
@@ -1226,29 +1329,67 @@ interface InboxThread {
 }
 
 export const MessagesPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, organization } = useAuth();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const inboxQuery = useQuery<InboxThread[]>({
-    queryKey: ['customer-messages-inbox', user?.id],
+    queryKey: ['customer-messages-inbox', user?.id, organization?.id],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) throw new Error('Supabase connection is not configured.');
+      if (!supabase || !user?.id) throw new Error('Supabase connection is not configured.');
 
-      const [
-        { data: orders, error: ordErr },
-        { data: requests, error: reqErr },
-        { data: messages, error: msgErr },
-      ] = await Promise.all([
-        supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('messages').select('*').order('created_at', { ascending: false }).limit(300),
-      ]);
+      const ownerFilter = buildCustomerOwnershipOrFilter(user.id, organization?.id);
+      const [{ data: orders, error: ordErr }, { data: requests, error: reqErr }] =
+        await Promise.all([
+          supabase
+            .from('orders')
+            .select('*')
+            .or(ownerFilter)
+            .order('created_at', { ascending: false })
+            .limit(50),
+          supabase
+            .from('requests')
+            .select('*')
+            .or(ownerFilter)
+            .order('created_at', { ascending: false })
+            .limit(50),
+        ]);
 
       if (ordErr) throw new Error(ordErr.message);
       if (reqErr) throw new Error(reqErr.message);
-      if (msgErr) throw new Error(msgErr.message);
+
+      const ownOrders = (orders as OrderRow[]) ?? [];
+      const ownRequests = (requests as RequestRow[]) ?? [];
+      const ownOrderIds = ownOrders.map((o) => o.id);
+      const ownRequestIds = ownRequests.map((r) => r.id);
+
+      const [orderMsgsRes, requestMsgsRes] = await Promise.all([
+        ownOrderIds.length > 0
+          ? supabase
+              .from('messages')
+              .select('*')
+              .in('order_id', ownOrderIds)
+              .order('created_at', { ascending: false })
+              .limit(300)
+          : Promise.resolve({ data: [], error: null }),
+        ownRequestIds.length > 0
+          ? supabase
+              .from('messages')
+              .select('*')
+              .in('request_id', ownRequestIds)
+              .order('created_at', { ascending: false })
+              .limit(300)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      if (orderMsgsRes.error) throw new Error(orderMsgsRes.error.message);
+      if (requestMsgsRes.error) throw new Error(requestMsgsRes.error.message);
+
+      const messages: MessageRow[] = [
+        ...((orderMsgsRes.data as MessageRow[]) ?? []),
+        ...((requestMsgsRes.data as MessageRow[]) ?? []),
+      ].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
       const latestByOrder = new Map<string, { last: MessageRow; count: number }>();
       const latestByRequest = new Map<string, { last: MessageRow; count: number }>();
@@ -1442,6 +1583,7 @@ export const NotificationsPage: React.FC = () => {
       const { data, error } = await supabase
         .from('notifications')
         .select('*')
+        .eq('user_id', user?.id ?? '')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw new Error(error.message);

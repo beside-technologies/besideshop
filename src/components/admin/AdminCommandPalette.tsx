@@ -9,12 +9,15 @@ import {
   Command,
   CreditCard,
   FileClock,
+  KeyRound,
   Landmark,
   LayoutDashboard,
   Loader2,
   Package,
+  Scale,
   Search,
   ShieldCheck,
+  Ship,
   SlidersHorizontal,
   Target,
   Upload,
@@ -27,7 +30,7 @@ import type { StaffRole } from '../../lib/database.types.ts';
 
 interface PaletteItem {
   id: string;
-  group: 'Navigation' | 'Quick actions' | 'Requests' | 'Orders' | 'CRM leads';
+  group: 'Navigation' | 'Quick actions' | 'Requests' | 'Orders' | 'Shipments' | 'CRM leads';
   title: string;
   subtitle: string;
   to: string;
@@ -92,6 +95,15 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
         keywords: 'shipments tracking milestones delivery',
       },
       {
+        id: 'nav-shipments',
+        group: 'Navigation',
+        title: 'Shipments & Import Clearance',
+        subtitle: 'Air/Sea consolidation, CBM landed cost, Form M, PAAR & demurrage',
+        to: '/admin/shipments',
+        icon: Ship,
+        keywords: 'master shipment consolidation customs form m paar sgd soncap nafdac demurrage cbm',
+      },
+      {
         id: 'nav-analytics',
         group: 'Navigation',
         title: 'Analytics & BI',
@@ -117,6 +129,15 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
         to: '/admin/payouts',
         icon: Landmark,
         keywords: 'ap accounts payable factory deposit wht margin fx threshold',
+      },
+      {
+        id: 'nav-ledger',
+        group: 'Navigation',
+        title: 'General Ledger',
+        subtitle: 'Double-entry trial balance, P&L, balance sheet & period locks',
+        to: '/admin/ledger',
+        icon: Scale,
+        keywords: 'gl accounting trial balance income statement profit loss balance sheet journal',
       },
       {
         id: 'nav-suppliers',
@@ -162,6 +183,15 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
         to: '/admin/audit-log',
         icon: FileClock,
         keywords: 'logs compliance history security',
+      },
+      {
+        id: 'nav-security',
+        group: 'Navigation',
+        title: 'Security & MFA',
+        subtitle: 'Enroll TOTP authenticator app and verify AAL2 staff session',
+        to: '/admin/security',
+        icon: KeyRound,
+        keywords: 'mfa 2fa totp authenticator aal2 security password',
       },
       {
         id: 'nav-guide',
@@ -228,7 +258,7 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
       const pattern = `%${trimmed.replace(/[%_]/g, '')}%`;
 
       try {
-        const [reqRes, ordRes, leadRes] = await Promise.all([
+        const [reqRes, ordRes, shipRes, leadRes] = await Promise.all([
           hasAdminPermission(staffRole, 'requests:read')
             ? supabase
                 .from('requests')
@@ -242,6 +272,14 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
                 .from('orders')
                 .select('reference, status, delivery_city')
                 .or(`reference.ilike.${pattern},delivery_city.ilike.${pattern}`)
+                .order('created_at', { ascending: false })
+                .limit(5)
+            : Promise.resolve({ data: [] }),
+          hasAdminPermission(staffRole, 'shipments:read')
+            ? supabase
+                .from('master_shipments')
+                .select('reference, title, status, destination_port')
+                .or(`reference.ilike.${pattern},title.ilike.${pattern},master_bill_or_awb.ilike.${pattern}`)
                 .order('created_at', { ascending: false })
                 .limit(5)
             : Promise.resolve({ data: [] }),
@@ -277,6 +315,17 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
             subtitle: `${o.status} | ${o.delivery_city}`,
             to: `/admin/orders/${o.reference}`,
             icon: Package,
+          });
+        }
+
+        for (const s of (shipRes.data as Array<Record<string, string>> | null) ?? []) {
+          found.push({
+            id: `shp-${s.reference}`,
+            group: 'Shipments',
+            title: `${s.reference} - ${s.title}`,
+            subtitle: `${s.status.replace(/_/g, ' ')} | ${s.destination_port}`,
+            to: '/admin/shipments',
+            icon: Ship,
           });
         }
 

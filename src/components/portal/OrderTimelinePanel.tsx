@@ -43,6 +43,7 @@ interface OrderTimelinePanelProps {
   milestones: OrderMilestoneRow[];
   evidence: EvidenceRow[];
   sampleApprovals: SampleApprovalRow[];
+  canActAsCustomer?: boolean;
   onOrderMutated: () => Promise<void> | void;
   onReorderCreated?: (newRequestReference: string) => void;
 }
@@ -99,6 +100,7 @@ export const OrderTimelinePanel: React.FC<OrderTimelinePanelProps> = ({
   milestones,
   evidence,
   sampleApprovals,
+  canActAsCustomer = true,
   onOrderMutated,
   onReorderCreated,
 }) => {
@@ -549,7 +551,7 @@ export const OrderTimelinePanel: React.FC<OrderTimelinePanelProps> = ({
                     </span>
                   </div>
 
-                  {sample.status === 'pending' ? (
+                  {sample.status === 'pending' && canActAsCustomer ? (
                     <div className="space-y-3">
                       <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
                         Review the dated sample photos or videos below. Bulk production starts only after you explicitly approve the sample.

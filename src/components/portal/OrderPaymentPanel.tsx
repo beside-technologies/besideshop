@@ -45,6 +45,7 @@ interface OrderPaymentPanelProps {
   invoice: InvoiceRow | null;
   payments: PaymentRow[];
   receipts: ReceiptRow[];
+  canActAsCustomer?: boolean;
   onPaymentSubmitted: () => Promise<void> | void;
 }
 
@@ -64,6 +65,7 @@ export const OrderPaymentPanel: React.FC<OrderPaymentPanelProps> = ({
   invoice,
   payments,
   receipts,
+  canActAsCustomer = true,
   onPaymentSubmitted,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -92,6 +94,7 @@ export const OrderPaymentPanel: React.FC<OrderPaymentPanelProps> = ({
   }
 
   const canUploadProof =
+    canActAsCustomer &&
     Boolean(invoice && invoice.status === 'issued' && invoice.bank_name && invoice.account_number) &&
     summary.remainingMinor > 0 &&
     (order.status === 'awaiting_payment' || order.status === 'payment_review');

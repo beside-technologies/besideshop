@@ -27,7 +27,12 @@ export type AdminPermission =
   | 'payouts:read'
   | 'payouts:manage'
   | 'payouts:disburse'
-  | 'payouts:governance';
+  | 'payouts:governance'
+  | 'shipments:read'
+  | 'shipments:manage'
+  | 'ledger:read'
+  | 'ledger:post'
+  | 'ledger:lock_period';
 
 export interface StaffRoleDefinition {
   role: StaffRole;
@@ -70,6 +75,11 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'payouts:manage',
       'payouts:disburse',
       'payouts:governance',
+      'shipments:read',
+      'shipments:manage',
+      'ledger:read',
+      'ledger:post',
+      'ledger:lock_period',
     ],
   },
   admin: {
@@ -99,6 +109,9 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'crm:manage',
       'payouts:read',
       'payouts:manage',
+      'shipments:read',
+      'shipments:manage',
+      'ledger:read',
     ],
   },
   sourcing_agent: {
@@ -118,6 +131,8 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'messages:reply',
       'crm:read',
       'crm:manage',
+      'shipments:read',
+      'shipments:manage',
     ],
   },
   finance: {
@@ -141,6 +156,9 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'payouts:read',
       'payouts:manage',
       'payouts:disburse',
+      'shipments:read',
+      'ledger:read',
+      'ledger:post',
     ],
   },
   compliance: {
@@ -157,6 +175,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'audit:read',
       'messages:reply',
       'crm:read',
+      'shipments:read',
     ],
   },
   support: {
@@ -171,6 +190,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'messages:reply',
       'crm:read',
       'crm:manage',
+      'shipments:read',
     ],
   },
 };
@@ -180,14 +200,17 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
   '/admin/requests': 'requests:read',
   '/admin/crm': 'crm:read',
   '/admin/orders': 'orders:read',
+  '/admin/shipments': 'shipments:read',
   '/admin/analytics': 'orders:read',
   '/admin/payments': 'payments:read',
   '/admin/payouts': 'payouts:read',
+  '/admin/ledger': 'ledger:read',
   '/admin/verifications': 'kyb:read',
   '/admin/suppliers': 'suppliers:read',
   '/admin/pricing': 'pricing:read',
   '/admin/staff': 'staff:read',
   '/admin/audit-log': 'audit:read',
+  '/admin/security': 'requests:read',
   '/admin/guide': 'requests:read',
 };
 

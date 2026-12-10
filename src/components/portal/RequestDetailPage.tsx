@@ -26,6 +26,7 @@ import {
   validateClientFile,
 } from '../../lib/storage.ts';
 import { getSupabaseClient } from '../../lib/supabase.ts';
+import { isOwnCustomerRecord } from '../../lib/customerScope.ts';
 import type { FullQuote } from '../../lib/quoteValidation.ts';
 import type {
   AttachmentRow,
@@ -108,8 +109,9 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
       val !== false &&
       !(isMultiItem && key === 'item_notes')
   );
+  const isOwner = isOwnCustomerRecord(request, currentUserId, organizationId);
   const canAttachMore =
-    Boolean(currentUserId) && (request.status === 'submitted' || request.status === 'sourcing');
+    isOwner && (request.status === 'submitted' || request.status === 'sourcing');
 
   const handleOpenAttachment = async (attachment: AttachmentRow, asAttachment: boolean) => {
     setDownloadError(null);
@@ -223,6 +225,7 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
         requestReference={request.reference}
         quotes={quotes}
         existingOrderReference={existingOrderReference}
+        canDecideAsCustomer={isOwner}
         onOrderCreated={onOrderCreated}
         onQuoteUpdated={async () => {
           await onQuoteUpdated?.();
@@ -509,6 +512,7 @@ export const RequestDetailPage: React.FC<RequestDetailPageProps> = ({
           ownerUserId={request.user_id}
           organizationId={request.organization_id}
           isStaffView={false}
+          canSend={isOwner}
           heading="Request messages"
           compact
         />

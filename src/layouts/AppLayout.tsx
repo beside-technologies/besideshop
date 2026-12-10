@@ -360,9 +360,14 @@ export const AppLayout: React.FC = () => {
             <span className="truncate">Signed in as {user?.email}</span>
           </div>
           {isStaff && (
-            <Link to="/admin" className="font-semibold text-accent hover:underline">
-              Switch to Admin console
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] text-ink-muted hidden md:inline">
+                Personal customer view (your own records only)
+              </span>
+              <Link to="/admin" className="font-semibold text-accent hover:underline">
+                Switch to Admin console
+              </Link>
+            </div>
           )}
         </div>
 

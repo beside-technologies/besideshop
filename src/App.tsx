@@ -60,6 +60,9 @@ const loadAdminPages = () => import('./pages/admin/AdminPages.tsx');
 const AdminOverviewPage = lazyNamed(loadAdminPages, 'AdminOverviewPage');
 const AdminCrmPage = lazyNamed(loadAdminPages, 'AdminCrmPage');
 const AdminPayoutsPage = lazyNamed(loadAdminPages, 'AdminPayoutsPage');
+const AdminShipmentsPage = lazyNamed(loadAdminPages, 'AdminShipmentsPage');
+const AdminLedgerPage = lazyNamed(loadAdminPages, 'AdminLedgerPage');
+const AdminSecurityMfaPage = lazyNamed(loadAdminPages, 'AdminSecurityMfaPage');
 const AdminQueuePage = lazyNamed(loadAdminPages, 'AdminQueuePage');
 const AdminRequestDetailPage = lazyNamed(loadAdminPages, 'AdminRequestDetailPage');
 const AdminOrdersPage = lazyNamed(loadAdminPages, 'AdminOrdersPage');
@@ -162,14 +165,17 @@ export default function App() {
                     <Route path="requests/:reference" element={<AdminRequestDetailPage />} />
                     <Route path="orders" element={<AdminOrdersPage />} />
                     <Route path="orders/:reference" element={<AdminOrderDetailPage />} />
+                    <Route path="shipments" element={<AdminShipmentsPage />} />
                     <Route path="analytics" element={<AdminAnalyticsPage />} />
                     <Route path="payments" element={<AdminPaymentsPage />} />
                     <Route path="payouts" element={<AdminPayoutsPage />} />
+                    <Route path="ledger" element={<AdminLedgerPage />} />
                     <Route path="verifications" element={<AdminVerificationsPage />} />
                     <Route path="suppliers" element={<AdminSuppliersPage />} />
                     <Route path="pricing" element={<AdminPricingPage />} />
                     <Route path="staff" element={<AdminStaffPage />} />
                     <Route path="audit-log" element={<AdminAuditLogPage />} />
+                    <Route path="security" element={<AdminSecurityMfaPage />} />
                     <Route path="guide" element={<AdminGuidePage />} />
                   </Route>
                 </Routes>

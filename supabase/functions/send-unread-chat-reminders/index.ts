@@ -1,10 +1,11 @@
 // Supabase Edge Function: send-unread-chat-reminders
-// Designed to run hourly via Supabase Cron (pg_cron + pg_net).
-// Finds unanswered staff chat messages older than 12 hours (and within the last 7 days),
+// Runs hourly via Supabase Cron (pg_cron + pg_net) and can also be triggered on demand by active staff.
+// Finds unanswered staff chat messages older than 12 hours (within the last 30 days),
 // groups them per request/order thread, sends at most ONE reminder email per thread,
-// and marks reminder_email_sent_at so reminders are strictly idempotent and never spam customers.
+// and marks reminder_email_sent_at ONLY after Resend actually confirms delivery (or customer already replied).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { buildCorsHeaders } from '../_shared/cors.ts';
 import {
   DEFAULT_FROM_EMAIL,
   DEFAULT_REPLY_TO_EMAIL,
@@ -21,7 +22,8 @@ interface StaffMessageRow {
 }
 
 const REMINDER_DELAY_HOURS = 12;
-const LOOKBACK_DAYS = 7;
+const LOOKBACK_DAYS = 30;
+const ALLOWED_STAFF_ROLES = ['owner', 'admin', 'sourcing_agent', 'support'];
 
 function constantTimeEquals(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
@@ -39,25 +41,37 @@ function truncatePreview(text: string, maxLen = 240): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const cors = buildCorsHeaders(req.headers.get('origin'), Deno.env.get('ALLOWED_ORIGINS'));
+  const jsonHeaders = { ...cors, 'Content-Type': 'application/json' };
+
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: cors });
+  }
+
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders,
     });
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
   const cronSecret = (Deno.env.get('CRON_SECRET') ?? '').trim();
 
   if (!supabaseUrl || !serviceRoleKey) {
     return new Response(JSON.stringify({ error: 'Reminder service is not configured.' }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders,
     });
   }
 
-  // Strictly require either CRON_SECRET header or service_role Bearer token (never callable publicly)
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false },
+  });
+
+  // Authorize via: (1) x-cron-secret, (2) service_role Bearer token, or (3) active staff user JWT
   const providedCronHeader = (req.headers.get('x-cron-secret') ?? '').trim();
   const authHeader = req.headers.get('Authorization') ?? '';
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -65,18 +79,35 @@ Deno.serve(async (req: Request) => {
   const authorizedByCron = Boolean(cronSecret && constantTimeEquals(providedCronHeader, cronSecret));
   const authorizedByServiceRole = constantTimeEquals(bearerToken, serviceRoleKey);
 
-  if (!authorizedByCron && !authorizedByServiceRole) {
+  let authorizedByStaff = false;
+  if (!authorizedByCron && !authorizedByServiceRole && bearerToken && anonKey) {
+    const callerClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+      auth: { persistSession: false },
+    });
+    const { data: authData } = await callerClient.auth.getUser();
+    const callerId = authData?.user?.id;
+    if (callerId) {
+      const { data: staffRow } = await adminClient
+        .from('staff')
+        .select('role, is_active')
+        .eq('user_id', callerId)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (staffRow && ALLOWED_STAFF_ROLES.includes(String(staffRow.role))) {
+        authorizedByStaff = true;
+      }
+    }
+  }
+
+  if (!authorizedByCron && !authorizedByServiceRole && !authorizedByStaff) {
     return new Response(JSON.stringify({ error: 'Unauthorized cron caller' }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders,
     });
   }
 
   try {
-    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
-
     const now = Date.now();
     const cutoffIso = new Date(now - REMINDER_DELAY_HOURS * 60 * 60 * 1000).toISOString();
     const lookbackIso = new Date(now - LOOKBACK_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -95,7 +126,7 @@ Deno.serve(async (req: Request) => {
     if (fetchErr) {
       return new Response(JSON.stringify({ error: fetchErr.message }), {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: jsonHeaders,
       });
     }
 
@@ -107,8 +138,11 @@ Deno.serve(async (req: Request) => {
           threadsChecked: 0,
           emailsSent: 0,
           alreadyRepliedMarked: 0,
+          failed: 0,
+          skippedNoResendKey: false,
+          errors: [],
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
+        { status: 200, headers: jsonHeaders }
       );
     }
 
@@ -155,6 +189,9 @@ Deno.serve(async (req: Request) => {
 
     let emailsSent = 0;
     let alreadyRepliedMarked = 0;
+    let failed = 0;
+    let skippedNoResendKey = false;
+    const errors: string[] = [];
 
     for (const thread of threads.values()) {
       // Skip if customer already replied after the latest staff message in this thread
@@ -214,7 +251,12 @@ Deno.serve(async (req: Request) => {
         .eq('id', ownerUserId)
         .maybeSingle();
 
-      const customerEmail = (profile?.email ?? '').trim();
+      let customerEmail = (profile?.email ?? '').trim();
+      if (!customerEmail) {
+        const { data: authUserRes } = await adminClient.auth.admin.getUserById(ownerUserId);
+        customerEmail = (authUserRes?.user?.email ?? '').trim();
+      }
+
       if (!customerEmail) {
         await adminClient
           .from('messages')
@@ -259,8 +301,8 @@ Deno.serve(async (req: Request) => {
         text: `Hi ${customerName},\n\nOur sourcing team sent you a message on ${subjectLabel} over 12 hours ago:\n\n"${preview}"\n\nReply in your portal: ${threadUrl}\n\nBesideShop, a product of the BesideBanq group.`,
       });
 
-      if (mailRes.sent || mailRes.skipped) {
-        // Mark all currently unmarked staff messages in this thread so back-to-back staff notes never trigger a duplicate reminder
+      if (mailRes.sent) {
+        // Mark all currently unmarked staff messages in this thread ONLY after confirmed email delivery
         const markQuery = adminClient
           .from('messages')
           .update({ reminder_email_sent_at: markedAtIso })
@@ -273,26 +315,34 @@ Deno.serve(async (req: Request) => {
           await markQuery.eq('request_id', thread.entityId);
         }
 
-        if (mailRes.sent) {
-          emailsSent += 1;
-        }
+        emailsSent += 1;
+      } else if (mailRes.skipped) {
+        skippedNoResendKey = true;
+        failed += 1;
+        errors.push(`${reference}: RESEND_API_KEY secret is not configured in Supabase Edge Functions.`);
+      } else {
+        failed += 1;
+        errors.push(`${reference}: ${mailRes.error ?? 'Email delivery failed'}`);
       }
     }
 
     return new Response(
       JSON.stringify({
-        ok: true,
+        ok: failed === 0,
         threadsChecked: threads.size,
         emailsSent,
         alreadyRepliedMarked,
+        failed,
+        skippedNoResendKey,
+        errors,
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
+      { status: 200, headers: jsonHeaders }
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to process chat reminders';
     return new Response(JSON.stringify({ error: message }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders,
     });
   }
 });
