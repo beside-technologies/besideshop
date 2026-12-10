@@ -10,16 +10,22 @@ import {
   CreditCard,
   FileClock,
   FileSpreadsheet,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
   Lock,
   MessageSquare,
   Monitor,
   Package,
   Printer,
+  Scale,
   Search,
   ShieldCheck,
+  Ship,
   SlidersHorizontal,
   Smartphone,
   Tablet,
+  Target,
   Video,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button.tsx';
@@ -39,6 +45,7 @@ import {
 type PlaybookCategory =
   | 'all'
   | 'my_role'
+  | 'command_crm'
   | 'requests'
   | 'quotes'
   | 'finance'
@@ -85,6 +92,18 @@ const OWNER_LAUNCH_CHECKLIST = [
     action: 'NRS Tax Profile',
   },
   {
+    title: 'Confirm Owner AP approval threshold',
+    detail: 'Review the Owner Governance threshold (default NGN 1,000,000) and proof requirement for factory and vendor payouts.',
+    to: '/admin/payouts',
+    action: 'Payouts, AP & WHT',
+  },
+  {
+    title: 'Enroll Staff Two-Factor MFA (TOTP)',
+    detail: 'Activate Google Authenticator, Authy, or 1Password (AAL2) to protect Owner Vault reveals, AP approvals, and General Ledger postings.',
+    to: '/admin/security',
+    action: 'Security & MFA',
+  },
+  {
     title: 'Confirm published fee tiers',
     detail: 'Check the flat-tier fee schedule. Updates publish immediately to the homepage Fee Calculator and /pricing.',
     to: '/admin/pricing',
@@ -100,17 +119,61 @@ const OWNER_LAUNCH_CHECKLIST = [
 
 const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
   {
+    id: 'erp-command-portal-isolation',
+    simulatorId: 'erp-command-portal-isolation',
+    category: 'command_crm',
+    title: '1. Executive Overview, Ctrl+K Search, 12h Reminders & Portal Isolation',
+    summary: 'Monitor live SLA bottlenecks on /admin, jump anywhere with Ctrl+K, trigger 12-hour chat reminders, and keep Admin vs Customer views strictly separated.',
+    roles: ALL_ROLES,
+    routeTo: '/admin',
+    routeLabel: 'Open Overview',
+    icon: LayoutDashboard,
+    steps: [
+      'Start every shift on /admin (Executive Overview) to scan north-star KPIs and the Operational SLA Queue: >24h unquoted requests, >4h unverified payment proofs, overdue CRM tasks, pending Owner AP approvals, WHT 21st deadlines, and Nigeria port demurrage alerts.',
+      'Press Ctrl+K (or Cmd+K on Mac) from any /admin page to jump instantly to any ERP module or live-search BS-REQ requests, BS-ORD orders, BS-SHP master shipments, and CRM companies.',
+      'Use the Send 12h reminders button at the top right of /admin anytime to check and email clients who have not replied to a staff chat message for over 12 hours (an hourly Supabase pg_cron job also runs this automatically).',
+      'Always manage client requests, quotes, orders, and chat replies inside /admin. Switching to Customer Portal (/app) shows strictly your own personal account records so staff can never view client requests there or accept/decline quotes on a client behalf.',
+    ],
+    rules: [
+      'Customer quote acceptance, decline, sample sign-off, and payment proof uploads are strictly restricted to the actual customer account in both UI and PostgreSQL RPCs.',
+      'Opening a client /app/requests/BS-REQ-... link while signed in as staff automatically directs you to /admin/requests/BS-REQ-....',
+    ],
+    keywords: ['overview', 'dashboard', 'sla', 'ctrl+k', 'command', 'palette', 'search', 'reminder', '12h', 'isolation', 'customer portal', 'admin'],
+  },
+  {
+    id: 'crm-pipeline-leads',
+    simulatorId: 'crm-pipeline-leads',
+    category: 'command_crm',
+    title: '2. B2B CRM Pipeline, Customer 360, Tasks & CSV Lead Import',
+    summary: 'Track prospects from cold lead to repeat buyer, import Lagos/Ogun leads CSVs cleanly, log calls/WhatsApp notes, and forecast weighted NGN revenue.',
+    roles: ALL_ROLES,
+    routeTo: '/admin/crm',
+    routeLabel: 'Open CRM & Pipeline',
+    icon: Target,
+    steps: [
+      'Use the Pipeline Kanban board to move B2B prospects across stages (New Lead -> Contacted -> Scoping -> Quote Sent -> Awaiting Deposit -> Active Client -> Repeat Buyer) and watch the weighted NGN forecast recalculate automatically.',
+      'Click any lead card to open the Customer 360 Drawer: edit estimated deal value, update priority tier (Hot / Warm / Standard), log calls, WhatsApp chats, emails, or meetings, and set a next follow-up date.',
+      'Open the Import CSV tab to upload lead lists (such as besideshop_master_leads.csv). BesideShop automatically deduplicates by domain/email/phone so re-imports never create duplicate rows.',
+      'Check the Follow-Up Tasks tab daily to complete scheduled callbacks; overdue tasks automatically surface as SLA warnings on the Executive Overview.',
+    ],
+    rules: [
+      'Only Owner, Operations Admin, Sourcing Agent, and Customer Support can edit leads or import CSV batches; Finance and Compliance have read-only CRM visibility.',
+      'Never email contacts marked email_opt_out = true.',
+    ],
+    keywords: ['crm', 'leads', 'kanban', 'pipeline', 'csv', 'import', 'dedupe', 'follow-up', 'tasks', 'whatsapp', 'forecast', 'customer 360'],
+  },
+  {
     id: 'intake-requests-inquiries',
     simulatorId: 'requests-inquiries',
     category: 'requests',
-    title: '1. Request Queue, Multi-Item Briefs & Website Inquiries',
+    title: '3. Request Queue, Multi-Item Briefs & Website Inquiries',
     summary: 'Triage Customer Requests (BS-REQ), download Excel/CSV lists, and convert Website Inquiries (BS-INQ).',
     roles: ['owner', 'admin', 'sourcing_agent', 'support'],
     routeTo: '/admin/requests',
     routeLabel: 'Open Request queue',
     icon: ClipboardList,
     steps: [
-      'Open Customer Requests to view incoming portal briefs (1 item, up to 25 manual items, or bulk Excel/CSV uploads). Filter by status or search by reference, product, customer, or city.',
+      'Open Request queue (/admin/requests) to view incoming portal briefs (1 item, up to 25 manual items, or bulk Excel/CSV uploads). Filter by status or search by reference, product, customer, or city.',
       'Click into any request to inspect every line item and download client photos, PDFs, or Excel/CSV spreadsheets via short-lived signed links.',
       'Assign a Sourcing Agent and change status from Submitted to Sourcing, then click Save triage. Moving to Sourcing automatically notifies the customer.',
       'Switch to Website Inquiries for unauthenticated leads (BS-INQ). Mark Contacted/Closed, assign staff, and keep private follow-up notes inside Internal staff notes.',
@@ -126,7 +189,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     id: 'written-quotes-margins',
     simulatorId: 'quotes-margins',
     category: 'quotes',
-    title: '2. Written Quotes, Hidden Supplier Costs & Revisions',
+    title: '4. Written Quotes, Hidden Supplier Costs & Revisions',
     summary: 'Build Air and Sea quote options, record staff-only supplier costs, and issue new quote versions.',
     roles: ['owner', 'admin', 'sourcing_agent'],
     routeTo: '/admin/requests',
@@ -134,7 +197,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     icon: SlidersHorizontal,
     steps: [
       'Open a Customer Request (BS-REQ) and scroll to the Quote Builder below the item brief.',
-      'Add staff-only Supplier Quote Costs (FOB, pickup, factory price) to track true margin. Supplier costs are strictly blocked from customer visibility by Postgres RLS.',
+      'Add staff-only Supplier Quote Costs (or select a winning bid from the Supplier Bid Comparison Matrix in /admin/suppliers) to track true margin. Supplier costs are strictly blocked from customer visibility by Postgres RLS.',
       'Build Air Freight and Sea Freight options with itemized Fixed and Estimated cost lines, lead-time ranges, and a valid-until expiry date.',
       'Check Custom production if the factory must produce samples before bulk run, then click Send quote to lock it and email the customer automatically.',
       'To revise price or terms after sending, click Create new version (v2). Sent quotes are immutable in Postgres so quote history stays auditable.',
@@ -149,7 +212,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     id: 'payments-receipts-banks',
     simulatorId: 'payments-receipts',
     category: 'finance',
-    title: '3. Payment Proof Review, Official Receipts & Bank Accounts',
+    title: '5. Payment Proof Review, Official Receipts & Bank Accounts',
     summary: 'Verify customer transfer proofs, confirm cleared funds, reject unclear proofs, and manage bank accounts.',
     roles: ['owner', 'admin', 'finance'],
     routeTo: '/admin/payments',
@@ -171,7 +234,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     id: 'invoices-nrs-tax',
     simulatorId: 'invoices-nrs-tax',
     category: 'finance',
-    title: '4. NRS Tax Profile, NRS JSON Export & IRN Clearance',
+    title: '6. NRS Tax Profile, NRS JSON Export & IRN Clearance',
     summary: 'Configure VAT/TIN rules, download NRS UBL JSON for your accountant/NRS portal, and stamp the approved IRN onto the PDF.',
     roles: ['owner', 'admin', 'finance'],
     routeTo: '/admin/payments',
@@ -191,10 +254,54 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     keywords: ['nrs', 'tax', 'vat', 'tin', 'irn', 'csid', 'json', 'ubl', 'invoice', 'tax invoice', 'clearance', 'accountant', 'pdf'],
   },
   {
+    id: 'payouts-ap-wht-margin',
+    simulatorId: 'payouts-ap-wht-margin',
+    category: 'finance',
+    title: '7. Factory Payouts, Accounts Payable, 2025 WHT & Order Margin',
+    summary: 'Record factory deposits, freight/clearing bills, and expenses with Nigerian 2024/2025 WHT auto-calculation, Owner threshold approvals, realized FX, and true order margin.',
+    roles: ['owner', 'admin', 'finance'],
+    routeTo: '/admin/payouts',
+    routeLabel: 'Open Payouts, AP & WHT',
+    icon: Landmark,
+    steps: [
+      'Click New Payout / Bill to log factory deposits (30%), factory balances (70%), air/sea freight, customs clearing, local delivery, inspection fees, or overhead in NGN, USD, CNY, GBP, or EUR. Order-linked categories require selecting the exact BS-ORD order.',
+      'Select the exact Nigerian 2024/2025 WHT category and enter the vendor TIN. Missing TIN on domestic taxable goods/services automatically doubles the statutory WHT rate (e.g. 2% -> 4%, 5% -> 10%) inside PostgreSQL.',
+      'Upload the proforma or vendor invoice inside the Bill Drawer. Non-owner staff cannot self-approve bills they created (4-eyes separation), and any bill meeting or exceeding the Owner-configured threshold (default NGN 1,000,000) requires Owner approval.',
+      'Once approved, Finance or Owner records partial or full disbursements with the actual settlement FX rate. BesideShop computes Realized FX Gain/Loss automatically, tracks WHT remittances due by the 21st of the following month, and updates the True Order Margin tab.',
+    ],
+    rules: [
+      'Only the Owner can change the approval threshold (default NGN 1,000,000) or small-business WHT exemption setting in the Owner Governance panel.',
+      'Disbursements can never exceed the approved net payout balance; mistakes must be voided with a mandatory audit reason rather than deleted.',
+    ],
+    keywords: ['ap', 'payout', 'factory', 'deposit', 'wht', 'withholding tax', 'tin', 'fx', 'gain', 'loss', 'margin', 'threshold', 'disbursement', 'approval'],
+  },
+  {
+    id: 'general-ledger-statements',
+    simulatorId: 'general-ledger-statements',
+    category: 'finance',
+    title: '8. Immutable Double-Entry General Ledger & Financial Statements',
+    summary: 'Sync confirmed payments and AP payouts into balanced multi-currency journals, inspect live Trial Balance, P&L, and Balance Sheet, and lock closed months.',
+    roles: ['owner', 'admin', 'finance'],
+    routeTo: '/admin/ledger',
+    routeLabel: 'Open General Ledger',
+    icon: Scale,
+    steps: [
+      'Click Sync Payments & AP on /admin/ledger to idempotently post confirmed NGN customer payments (Dr Cash 1010-NGN / Cr Procurement Revenue 4010-NGN) and active AP disbursements (Dr COGS/Freight/Customs + Realized FX Loss or Gain / Cr Cash).',
+      'Use the NGN / USD / CNY selector to inspect Trial Balance (verifying Debits === Credits with zero drift), Profit & Loss (Gross Profit & Net Income), and Balance Sheet (Assets === Liabilities + Equity + Net Income).',
+      'Click Post journal to record manual balanced entries such as owner capital injections, bank charges, or FX transfers. PostgreSQL deferred zero-sum triggers reject any journal that does not balance per currency.',
+      'If a posted journal contains an error, open Journal Explorer and click Reverse with a mandatory audit reason (posted journals are strictly append-only). Owner only: lock closed accounting months (YYYY-MM) under Chart of Accounts & Period Locks.',
+    ],
+    rules: [
+      'Zero direct table edits or deletes are permitted on posted ledger journals or postings; all corrections use reversing journals.',
+      'Only Owner and Finance Officers can post or reverse journals; only the Owner can lock monthly accounting periods.',
+    ],
+    keywords: ['ledger', 'gl', 'accounting', 'double-entry', 'trial balance', 'profit', 'loss', 'pnl', 'balance sheet', 'journal', 'reverse', 'period lock'],
+  },
+  {
     id: 'orders-milestones-tracking',
     simulatorId: 'orders-milestones-tracking',
     category: 'orders',
-    title: '5. Order Milestones & Live Carrier Tracking (/track)',
+    title: '9. Order Milestones & Live Carrier Tracking (/track)',
     summary: 'Advance orders through fulfilment stages and publish live carrier tracking to the portal and /track.',
     roles: ['owner', 'admin', 'sourcing_agent'],
     routeTo: '/admin/orders',
@@ -212,10 +319,32 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     keywords: ['order', 'milestone', 'stage', 'tracking', 'carrier', 'dhl', 'eta', 'logistics', 'customs', 'delivery', 'track'],
   },
   {
+    id: 'shipments-customs-landed-cost',
+    simulatorId: 'shipments-customs-landed-cost',
+    category: 'orders',
+    title: '10. Master Shipments, Landed Cost Apportionment & Import Clearance',
+    summary: 'Consolidate multiple orders into Air/Sea shipments (BS-SHP), broadcast milestones in 1 click, apportion freight and customs duty cleanly, and prevent port demurrage.',
+    roles: ALL_ROLES,
+    routeTo: '/admin/shipments',
+    routeLabel: 'Open Shipments & Customs',
+    icon: Ship,
+    steps: [
+      'Click New master shipment on /admin/shipments to create a consolidated Air, Sea (FCL/LCL), or Courier batch (BS-SHP-...) with carrier, B/L or AWB, container #, ETD/ETA, port terminal, and terminal/detention free days.',
+      'Open the shipment workspace drawer and attach customer orders with their CBM volume, gross weight (kg), FOB value (NGN), and HS code. Use Advance stage to broadcast tracking and milestone updates to every attached customer order in 1 click.',
+      'Enter the pooled Freight budget and Customs Duty/Clearing budget, choose each cost driver (CBM, Weight, FOB Value, or Equal Split), and click Save pools & apportion across orders for exact zero-drift kobo allocations.',
+      'Switch to the Nigeria Import Clearance & Demurrage tab to track Form M, PAAR, Customs SGD, HS code verification, CCVO, Nigerian Marine Insurance, SONCAP, NAFDAC, and live port free-day countdowns.',
+    ],
+    rules: [
+      'Shipments arriving at Nigerian ports with 2 or fewer free days remaining automatically raise urgent demurrage alerts on /admin Executive Overview.',
+      'Only Owner, Operations Admin, and Sourcing Agents can create or modify master shipments; Finance, Compliance, and Support have read-only visibility.',
+    ],
+    keywords: ['shipment', 'consolidation', 'cbm', 'weight', 'fob', 'landed cost', 'apportion', 'form m', 'paar', 'sgd', 'soncap', 'nafdac', 'demurrage', 'customs'],
+  },
+  {
     id: 'samples-qc-videos',
     simulatorId: 'samples-qc-videos',
     category: 'orders',
-    title: '6. Sample Approval Rounds & 50 MB Dated QC Videos',
+    title: '11. Sample Approval Rounds & 50 MB Dated QC Videos',
     summary: 'Run formal sample sign-offs and upload official dated inspection videos, photos, and delivery proof.',
     roles: ['owner', 'admin', 'sourcing_agent'],
     routeTo: '/admin/orders',
@@ -236,8 +365,8 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     id: 'chat-video-clips',
     simulatorId: 'chat-video-clips',
     category: 'requests',
-    title: '7. Request & Order Chat (with 50 MB Inline Video Clips)',
-    summary: 'Message clients in real time, share quick product videos up to 50 MB, and rely on 12h email nudges.',
+    title: '12. Request & Order Chat (50 MB Inline Videos & 12h Reminders)',
+    summary: 'Message clients in real time from /admin, share quick product videos up to 50 MB, and rely on automatic hourly 12h email nudges.',
     roles: ALL_ROLES,
     routeTo: '/admin/requests',
     routeLabel: 'Open Request queue',
@@ -246,39 +375,41 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
       'Use Request Chat (bottom of /admin/requests/BS-REQ-...) for pre-quote questions, factory demo clips, or spec confirmations, and Order Chat (/admin/orders/BS-ORD-...) after payment.',
       'Click the paperclip icon to attach photos, PDFs, or Excel/CSV files (up to 10 MB) or MP4, MOV, and WEBM video clips (up to 50 MB).',
       'Click Send. Both staff and customers can click Play right inside the chat message to watch the private signed video stream inline or click Download.',
+      'If a client does not reply to your staff message within 12 hours, Supabase pg_cron automatically emails them a branded reminder (and you can also trigger waiting reminders immediately from /admin using Send 12h reminders).',
     ],
     rules: [
-      'If a staff reply goes unread by the customer for 12+ hours, BesideShop automatically sends an email reminder nudging them back to the portal.',
+      'Always reply to client threads inside /admin so your message is tagged as BesideShop team (sender_is_staff = true) and eligible for 12-hour unanswered email reminders.',
       'Keep key pricing or scope confirmations inside portal chat so every agreement stays auditable.',
     ],
-    keywords: ['chat', 'message', 'video', 'clip', 'play', '50mb', 'attachment', 'reminder', '12h', 'realtime'],
+    keywords: ['chat', 'message', 'video', 'clip', 'play', '50mb', 'attachment', 'reminder', '12h', 'realtime', 'cron'],
   },
   {
     id: 'suppliers-owner-vault',
     simulatorId: 'suppliers-vault',
     category: 'suppliers',
-    title: '8. Supplier Directory & Owner Contact Vault',
-    summary: 'Maintain vetted overseas factories while locking direct supplier contacts behind Owner access grants.',
+    title: '13. Supplier Directory, Bid Comparison Matrix & Owner Contact Vault',
+    summary: 'Compare multi-currency factory bids side by side, log winning costs to Quote Builder, and lock direct factory contacts behind Owner access grants.',
     roles: ['owner', 'admin', 'sourcing_agent', 'finance'],
     routeTo: '/admin/suppliers',
     routeLabel: 'Open Suppliers',
     icon: Building2,
     steps: [
-      'Add verified factories with country, categories, and operational notes (MOQ, lead time, quality history) so sourcing agents can compare options cleanly.',
-      'Keep sensitive factory phone numbers, WeChat IDs, WhatsApp handles, and direct contact emails inside the Owner Contact Vault.',
-      'Owner only: issue a time-limited Access Grant to a specific staff member when needed and revoke grants anytime. Every staff contact reveal requires typing a stated business reason, triggers an instant Owner bell notification, and writes permanently to the Supplier Vault Reveal Log.',
+      'Maintain verified factories by anonymized code (BS-SUP-...) and operational notes (MOQ, lead time, quality history) in the Supplier Directory tab.',
+      'Keep real factory legal names, phone numbers, WeChat/WhatsApp handles, and emails strictly inside the Owner Contact Vault.',
+      'Owner only: issue a time-limited Access Grant to a specific staff member when needed and revoke grants anytime. Every contact reveal requires a stated business reason, notifies the Owner, and writes permanently to supplier_reveal_logs.',
+      'Switch to the Supplier Bid Comparison Matrix tab to log competing factory quotes in USD, CNY, NGN, GBP, or EUR for any BS-REQ request, compare NGN equivalents, MOQ, lead time, and Incoterms side by side, and click Select winner to record the winning factory cost straight into staff-only supplier_quote_costs.',
     ],
     rules: [
       'Never paste private factory phone or WeChat contacts into customer-visible notes or chat messages.',
-      'Every single contact reveal (including Owner reveals) is permanently logged in supplier_reveal_logs.',
+      'Supplier bids and winning supplier_quote_costs are strictly hidden from customers under Postgres RLS.',
     ],
-    keywords: ['supplier', 'factory', 'vault', 'contact', 'wechat', 'grant', 'revoke', 'reveal', 'owner'],
+    keywords: ['supplier', 'factory', 'vault', 'contact', 'wechat', 'grant', 'revoke', 'reveal', 'owner', 'bid', 'matrix', 'incoterm', 'compare'],
   },
   {
     id: 'kyb-verification',
     simulatorId: 'kyb-verification',
     category: 'compliance',
-    title: '9. Business KYB Verification Review',
+    title: '14. Business KYB Verification Review',
     summary: 'Inspect corporate CAC and TIN documents via signed links and approve or reject with notes.',
     roles: ['owner', 'admin', 'compliance', 'finance'],
     routeTo: '/admin/verifications',
@@ -294,10 +425,32 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     keywords: ['kyb', 'cac', 'tin', 'verification', 'compliance', 'business', 'approve', 'reject'],
   },
   {
+    id: 'security-staff-mfa',
+    simulatorId: 'security-staff-mfa',
+    category: 'compliance',
+    title: '15. Staff Security & Two-Factor TOTP Authenticator MFA',
+    summary: 'Enroll an authenticator app on your staff account and elevate your session to AAL2 before sensitive finance or vault actions.',
+    roles: ALL_ROLES,
+    routeTo: '/admin/security',
+    routeLabel: 'Open Security & MFA',
+    icon: KeyRound,
+    steps: [
+      'Open Security & MFA (/admin/security) to inspect your current session assurance level (AAL1 Standard vs AAL2 MFA Verified) and enrolled authenticator apps.',
+      'Enter a device label (e.g. Owner Phone Authenticator), click Generate QR setup code, and scan it with Google Authenticator, Authy, Microsoft Authenticator, or 1Password.',
+      'Enter the 6-digit code shown in your app and click Verify & activate MFA to confirm enrollment and elevate your session to AAL2.',
+      'If you lose or replace your phone, remove the old factor and enroll your new device immediately.',
+    ],
+    rules: [
+      'All Owner, Operations Admin, and Finance staff are strongly advised to enroll TOTP MFA to protect Supplier Vault reveals, high-value AP approvals, and General Ledger postings.',
+      'Every active staff role can manage their own TOTP factors at /admin/security.',
+    ],
+    keywords: ['mfa', '2fa', 'totp', 'authenticator', 'aal2', 'security', 'qr', 'google authenticator', 'authy'],
+  },
+  {
     id: 'pricing-analytics-staff-audit',
     simulatorId: 'pricing-analytics-staff-audit',
     category: 'governance',
-    title: '10. Pricing Tiers, Analytics, Staff RBAC & Audit Log',
+    title: '16. Pricing Tiers, Analytics & BI, Staff RBAC & Audit Log',
     summary: 'Update live public fees, review operations KPIs, manage staff access, and audit every action.',
     roles: ['owner', 'admin', 'finance', 'compliance'],
     routeTo: '/admin/analytics',
@@ -305,9 +458,9 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     icon: Lock,
     steps: [
       'In Pricing settings (/admin/pricing), Owner and Operations Admin can add, edit, reorder, or deactivate published fee tiers; changes sync immediately to the homepage Fee Calculator and /pricing.',
-      'In Analytics (/admin/analytics), track order volume by category, customer verified savings, and the staff-only Supplier Performance table (auto-populated whenever agents link a supplier in Quote Builder).',
+      'In Analytics & BI (/admin/analytics), track order volume by category, customer verified savings, and the staff-only Supplier Performance table (auto-populated whenever agents link a supplier in Quote Builder or select a winning bid).',
       'Owner only in Staff & RBAC (/admin/staff): add staff by email with a least-privilege role, update roles when duties change, and deactivate departing staff immediately.',
-      'Use Audit log (/admin/audit-log) weekly to verify quote sends, payment confirmations, bank updates, KYB decisions, staff changes, and vault reveals.',
+      'Use Audit log (/admin/audit-log) weekly to verify quote sends, payment confirmations, AP approvals/disbursements, GL postings/reversals, shipment broadcasts, bank updates, KYB decisions, staff changes, and vault reveals.',
     ],
     rules: [
       'Audit log rows are protected by Postgres triggers and can never be modified or deleted.',
@@ -318,14 +471,15 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
 ];
 
 const CATEGORY_FILTERS: Array<{ id: PlaybookCategory; label: string }> = [
-  { id: 'all', label: 'All 10 guides' },
+  { id: 'all', label: 'All 16 guides' },
   { id: 'my_role', label: 'My role' },
+  { id: 'command_crm', label: 'Overview & CRM' },
   { id: 'requests', label: 'Requests & Chat' },
   { id: 'quotes', label: 'Quotes' },
-  { id: 'finance', label: 'Finance & Tax' },
-  { id: 'orders', label: 'Orders & QC Videos' },
-  { id: 'suppliers', label: 'Suppliers & Vault' },
-  { id: 'compliance', label: 'KYB' },
+  { id: 'finance', label: 'Finance, AP & GL' },
+  { id: 'orders', label: 'Orders & Shipments' },
+  { id: 'suppliers', label: 'Suppliers & Bids' },
+  { id: 'compliance', label: 'KYB & MFA' },
   { id: 'governance', label: 'Owner & Governance' },
 ];
 
@@ -421,23 +575,29 @@ export const AdminGuidePage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Quick Cheat Sheet: Where to Upload Videos & Files */}
+      {/* Quick Cheat Sheet: Core Operational Rules */}
       <div className="bg-surface rounded-xl border-2 border-brand p-4 sm:p-5 space-y-2.5">
         <div className="flex items-center gap-2 text-sm font-bold text-ink">
           <Video className="w-4 h-4 text-accent flex-shrink-0" />
-          <span>Quick rule: where to upload videos and files</span>
+          <span>Quick rules: uploads, chat reminders & portal isolation</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
           <div className="p-3.5 rounded-xl bg-surface-soft border border-line space-y-1">
             <div className="font-bold text-ink">Quick product clips & back-and-forth files</div>
             <p className="text-ink-muted leading-relaxed">
-              Use the <strong className="text-ink">paperclip inside Request Chat or Order Chat</strong>. Accepts photos, PDF, Excel/CSV (up to 10 MB) and MP4, MOV, or WEBM videos (up to <strong className="text-ink">50 MB</strong>) with inline playback.
+              Use the <strong className="text-ink">paperclip inside Admin Request Chat or Order Chat</strong>. Accepts photos, PDF, Excel/CSV (up to 10 MB) and MP4, MOV, or WEBM videos (up to <strong className="text-ink">50 MB</strong>) with inline playback.
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-surface-soft border border-line space-y-1">
             <div className="font-bold text-ink">Official QC inspection, sample & delivery proofs</div>
             <p className="text-ink-muted leading-relaxed">
               Open the <strong className="text-ink">Order (/admin/orders)</strong> and scroll to <strong className="text-ink">Dated inspection photos, videos & delivery proof</strong> (up to 50 MB) plus <strong className="text-ink">Sample approval rounds</strong>.
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-surface-soft border border-line space-y-1">
+            <div className="font-bold text-ink">Customer Portal (/app) vs Admin Console (/admin)</div>
+            <p className="text-ink-muted leading-relaxed">
+              Manage all client requests, quotes, orders, and chats inside <strong className="text-ink">/admin</strong>. Switching to <strong className="text-ink">/app</strong> only shows your own personal orders; staff can never accept or decline quotes on a client behalf.
             </p>
           </div>
         </div>
@@ -448,13 +608,13 @@ export const AdminGuidePage: React.FC = () => {
         <section className="bg-surface rounded-xl border border-line p-5 sm:p-6 space-y-4">
           <div className="space-y-0.5">
             <h2 className="text-base sm:text-lg font-bold text-ink">
-              Owner & Admin first-time setup checklist
+              Owner & Admin ERP setup checklist
             </h2>
             <p className="text-xs text-ink-muted">
-              Confirm these four settings before taking live customer payments.
+              Confirm these six governance and financial controls before scaling live operations.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {OWNER_LAUNCH_CHECKLIST.map((item) => {
               const allowed = canAccessAdminRoute(staffRole, item.to);
               return (
@@ -496,7 +656,7 @@ export const AdminGuidePage: React.FC = () => {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search any action (e.g. convert inquiry, supplier cost, VAT, IRN, tracking, 50 MB video, vault, KYB)..."
+              placeholder="Search any ERP action (e.g. Ctrl+K, CRM CSV, WHT, payout threshold, Form M, CBM landed cost, ledger, MFA, bid matrix)..."
               className="w-full min-h-[42px] pl-9 pr-4 py-2 text-sm bg-bg border border-line-strong rounded-xl text-ink placeholder:text-ink-muted/70"
             />
           </div>
@@ -562,7 +722,7 @@ export const AdminGuidePage: React.FC = () => {
         <div className="bg-surface rounded-xl border border-line p-8 text-center space-y-2">
           <div className="text-base font-bold text-ink">No matching playbook sections</div>
           <p className="text-xs sm:text-sm text-ink-muted">
-            Try another keyword or reset the filter to view all 10 interactive guides.
+            Try another keyword or reset the filter to view all 16 interactive ERP guides.
           </p>
           <div className="pt-2">
             <Button

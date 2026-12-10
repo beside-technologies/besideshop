@@ -106,4 +106,33 @@ describe('Phase 19 Customer Portal strict isolation and 12-hour chat reminder re
     expect(overviewSrc).toContain("invoke('send-unread-chat-reminders'");
     expect(overviewSrc).toContain('Send 12h reminders now');
   });
+
+  it('documents all 16 ERP modules and interactive simulators in the Staff Playbook', () => {
+    const guideSrc = fs.readFileSync(
+      path.join(ROOT, 'src/pages/admin/AdminGuideModule.tsx'),
+      'utf-8'
+    );
+    const simsSrc = fs.readFileSync(
+      path.join(ROOT, 'src/pages/admin/AdminGuideSimulators.tsx'),
+      'utf-8'
+    );
+
+    for (const simId of [
+      'erp-command-portal-isolation',
+      'crm-pipeline-leads',
+      'payouts-ap-wht-margin',
+      'general-ledger-statements',
+      'shipments-customs-landed-cost',
+      'security-staff-mfa',
+    ]) {
+      expect(guideSrc).toContain(`'${simId}'`);
+      expect(simsSrc).toContain(`'${simId}'`);
+    }
+
+    expect(guideSrc).toContain('All 16 guides');
+    expect(guideSrc).toContain('Customer Portal (/app) vs Admin Console (/admin)');
+    expect(guideSrc).toContain('Supplier Bid Comparison Matrix');
+    expect(guideSrc).not.toContain('\u2014');
+    expect(simsSrc).not.toContain('\u2014');
+  });
 });

@@ -46,7 +46,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   owner: {
     role: 'owner',
     label: 'Owner',
-    summary: 'Full operational and security control, including staff roles, settlement bank accounts, and the locked Supplier Contact Vault.',
+    summary: 'Full operational, financial, and security control, including staff roles, settlement bank accounts, Owner Contact Vault, AP approval thresholds, and General Ledger monthly period locks.',
     permissions: [
       'requests:read',
       'requests:manage',
@@ -85,7 +85,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   admin: {
     role: 'admin',
     label: 'Operations Admin',
-    summary: 'Manages daily operations, pricing tiers, suppliers, payments, and KYB without staff-role or bank-account escalation.',
+    summary: 'Manages daily operations, CRM pipeline, requests, quotes, shipments & customs, supplier bids, pricing tiers, payments, below-threshold AP approvals, and KYB without Owner-level vault, bank, staff-role, or GL period-lock escalation.',
     permissions: [
       'requests:read',
       'requests:manage',
@@ -117,7 +117,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   sourcing_agent: {
     role: 'sourcing_agent',
     label: 'Sourcing Agent',
-    summary: 'Handles requests, suppliers, quotes, sample approvals, inspection uploads, and order milestones.',
+    summary: 'Handles CRM leads, requests, supplier bid comparisons, quotes, sample approvals, inspection uploads, order milestones, and consolidated master shipments.',
     permissions: [
       'requests:read',
       'requests:manage',
@@ -138,7 +138,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   finance: {
     role: 'finance',
     label: 'Finance Officer',
-    summary: 'Verifies bank transfer proofs, confirms cleared funds, issues invoices/receipts, and views active settlement accounts.',
+    summary: 'Verifies bank transfer proofs, confirms cleared funds, issues invoices/receipts, records AP payouts, WHT, and realized FX, and posts or syncs double-entry General Ledger journals.',
     permissions: [
       'requests:read',
       'orders:read',
@@ -164,7 +164,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   compliance: {
     role: 'compliance',
     label: 'Compliance Officer',
-    summary: 'Reviews CAC and TIN business verification submissions and inspects audit logs.',
+    summary: 'Reviews CAC and TIN business verification submissions, monitors shipment import compliance, and inspects immutable audit logs.',
     permissions: [
       'requests:read',
       'orders:read',
@@ -181,7 +181,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
   support: {
     role: 'support',
     label: 'Customer Support',
-    summary: 'Views customer requests and orders and replies to messages without modifying prices, payments, or roles.',
+    summary: 'Manages CRM follow-ups, views customer requests, orders, and shipment statuses, and replies to portal chat without modifying prices, payments, ledger, or roles.',
     permissions: [
       'requests:read',
       'orders:read',

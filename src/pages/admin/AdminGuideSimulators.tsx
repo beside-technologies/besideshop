@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
 import {
+  Anchor,
   ArrowRight,
+  Award,
   BarChart3,
+  Calculator,
   Camera,
   CheckCircle2,
+  Command,
   Download,
   Eye,
   EyeOff,
@@ -12,14 +16,19 @@ import {
   KeyRound,
   Landmark,
   Lock,
+  Mail,
   Monitor,
   Paperclip,
   Play,
   RotateCcw,
+  Scale,
   Send,
+  ShieldAlert,
   ShieldCheck,
+  Ship,
   Smartphone,
   Tablet,
+  Target,
   Truck,
   Upload,
   UserPlus,
@@ -30,15 +39,21 @@ import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
 export type PreviewViewport = 'auto' | 'desktop' | 'tablet' | 'mobile';
 
 export type GuideSimulatorId =
+  | 'erp-command-portal-isolation'
+  | 'crm-pipeline-leads'
   | 'requests-inquiries'
   | 'quotes-margins'
   | 'payments-receipts'
   | 'invoices-nrs-tax'
+  | 'payouts-ap-wht-margin'
+  | 'general-ledger-statements'
   | 'orders-milestones-tracking'
+  | 'shipments-customs-landed-cost'
   | 'samples-qc-videos'
   | 'chat-video-clips'
   | 'suppliers-vault'
   | 'kyb-verification'
+  | 'security-staff-mfa'
   | 'pricing-analytics-staff-audit';
 
 interface AdminGuideSimulatorProps {
@@ -1166,19 +1181,24 @@ const ChatVideoClipsSim: React.FC<{
   );
 };
 
-/* 8. SUPPLIER DIRECTORY & OWNER CONTACT VAULT */
+/* 8. SUPPLIER DIRECTORY, BID COMPARISON MATRIX & OWNER CONTACT VAULT */
 const SuppliersVaultSim: React.FC<{
   activeStep: number;
   viewport: PreviewViewport;
   onStepHint?: (idx: number) => void;
 }> = ({ activeStep, viewport, onStepHint }) => {
+  const [subTab, setSubTab] = useState<'vault' | 'bids'>('vault');
   const [grantActive, setGrantActive] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [winningBid, setWinningBid] = useState<'a' | 'b' | null>(null);
 
-  const dirty = grantActive || revealed;
+  const effectiveTab = activeStep >= 3 ? 'bids' : subTab;
+  const dirty = grantActive || revealed || winningBid !== null;
   const reset = () => {
+    setSubTab('vault');
     setGrantActive(false);
     setRevealed(false);
+    setWinningBid(null);
   };
 
   return (
@@ -1188,65 +1208,153 @@ const SuppliersVaultSim: React.FC<{
       showReset={dirty}
       onReset={reset}
     >
-      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="font-bold text-ink">Shenzhen PowerMax Industries</div>
-            <div className="text-[10.5px] text-ink-muted">
-              SUP-0014 | China | Solar & Power | MOQ 20 units
-            </div>
-          </div>
-          <StatusBadge tone="success" label="Verified factory" />
-        </div>
-
-        {/* Locked Vault Box */}
-        <div className={`p-3 rounded-xl bg-surface-soft border space-y-2 ${ringFor(activeStep === 2)}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink">
-              <KeyRound className="w-3.5 h-3.5 text-accent" />
-              <span>Owner Contact Vault</span>
-            </span>
-            <span className="text-[10px] font-mono text-ink-muted">
-              {revealed ? 'Logged in reveal_logs' : 'Masked'}
-            </span>
-          </div>
-
-          <div className="font-mono text-[11px] text-ink bg-surface rounded-lg border border-line px-2.5 py-2">
-            {revealed
-              ? 'WeChat: wxid_powermax88 | +86 138-0013-8000 | export@powermax.cn'
-              : 'WeChat: •••••••••• | Phone: +86 •••-••••-•••• | Email: •••••@••••.cn'}
-          </div>
-          {revealed && (
-            <div className="text-[10px] text-ink-muted">
-              Reason logged: "Confirming inverter QC schedule for BS-ORD-100021" | Owner bell alert sent.
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setGrantActive((g) => !g);
-                onStepHint?.(2);
-              }}
-              className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface text-[11px] font-bold text-ink"
-            >
-              {grantActive ? 'Revoke 24h staff grant' : 'Grant 24h staff access'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRevealed((r) => !r);
-                onStepHint?.(2);
-              }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
-            >
-              {revealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{revealed ? 'Mask contact' : 'Reveal contact'}</span>
-            </button>
-          </div>
-        </div>
+      <div className="inline-flex rounded-xl bg-surface p-1 border border-line">
+        <button
+          type="button"
+          onClick={() => {
+            setSubTab('vault');
+            onStepHint?.(0);
+          }}
+          className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold ${
+            effectiveTab === 'vault' ? 'bg-brand text-brand-ink' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          Directory & Vault
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSubTab('bids');
+            onStepHint?.(3);
+          }}
+          className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold ${
+            effectiveTab === 'bids' ? 'bg-brand text-brand-ink' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          Bid Comparison Matrix
+        </button>
       </div>
+
+      {effectiveTab === 'vault' ? (
+        <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-bold text-ink">Shenzhen PowerMax Industries</div>
+              <div className="text-[10.5px] text-ink-muted">
+                SUP-0014 | China | Solar & Power | MOQ 20 units
+              </div>
+            </div>
+            <StatusBadge tone="success" label="Verified factory" />
+          </div>
+
+          {/* Locked Vault Box */}
+          <div className={`p-3 rounded-xl bg-surface-soft border space-y-2 ${ringFor(activeStep === 2)}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink">
+                <KeyRound className="w-3.5 h-3.5 text-accent" />
+                <span>Owner Contact Vault</span>
+              </span>
+              <span className="text-[10px] font-mono text-ink-muted">
+                {revealed ? 'Logged in reveal_logs' : 'Masked'}
+              </span>
+            </div>
+
+            <div className="font-mono text-[11px] text-ink bg-surface rounded-lg border border-line px-2.5 py-2">
+              {revealed
+                ? 'WeChat: wxid_powermax88 | +86 138-0013-8000 | export@powermax.cn'
+                : 'WeChat: •••••••••• | Phone: +86 •••-••••-•••• | Email: •••••@••••.cn'}
+            </div>
+            {revealed && (
+              <div className="text-[10px] text-ink-muted">
+                Reason logged: "Confirming inverter QC schedule for BS-ORD-100021" | Owner bell alert sent.
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setGrantActive((g) => !g);
+                  onStepHint?.(2);
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface text-[11px] font-bold text-ink"
+              >
+                {grantActive ? 'Revoke 24h staff grant' : 'Grant 24h staff access'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRevealed((r) => !r);
+                  onStepHint?.(2);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+              >
+                {revealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{revealed ? 'Mask contact' : 'Reveal contact'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep >= 3)}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-ink">Side-by-Side Bids for BS-REQ-100048</span>
+            <StatusBadge tone="info" label="Sorted lowest NGN first" />
+          </div>
+          <div className="space-y-2">
+            {[
+              {
+                id: 'a' as const,
+                code: 'BS-SUP-1001',
+                quote: 'USD 6,400 (EXW, 12d)',
+                ngn: 'NGN 10,240,000',
+                badge: 'Lowest Cost',
+              },
+              {
+                id: 'b' as const,
+                code: 'BS-SUP-1004',
+                quote: 'CNY 49,000 (FOB, 10d)',
+                ngn: 'NGN 11,025,000',
+                badge: 'Faster Lead',
+              },
+            ].map((bid) => {
+              const selected = winningBid === bid.id;
+              return (
+                <div
+                  key={bid.id}
+                  className={`p-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 ${
+                    selected ? 'bg-tint border-brand' : 'bg-surface-soft border-line'
+                  }`}
+                >
+                  <div>
+                    <div className="font-mono font-bold text-ink">
+                      {bid.code} | {bid.ngn}
+                    </div>
+                    <div className="text-[10.5px] text-ink-muted">
+                      {bid.quote} | {bid.badge}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWinningBid(bid.id);
+                      onStepHint?.(3);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold ${
+                      selected
+                        ? 'status-success border'
+                        : 'bg-brand text-brand-ink'
+                    }`}
+                  >
+                    <Award className="w-3 h-3" />
+                    <span>{selected ? 'Winner -> Cost Logged' : 'Select winner'}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </DeviceFrame>
   );
 };
@@ -1469,6 +1577,496 @@ const PricingStaffAuditSim: React.FC<{
   );
 };
 
+/* 11. EXECUTIVE OVERVIEW, CTRL+K PALETTE, 12H REMINDERS & PORTAL ISOLATION */
+const ErpCommandPortalSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [remindersSent, setRemindersSent] = useState(false);
+  const [portalMode, setPortalMode] = useState<'admin' | 'customer'>('admin');
+
+  const dirty = paletteOpen || remindersSent || portalMode !== 'admin';
+  const reset = () => {
+    setPaletteOpen(false);
+    setRemindersSent(false);
+    setPortalMode('admin');
+  };
+
+  return (
+    <DeviceFrame
+      viewport={viewport}
+      routeLabel={portalMode === 'admin' ? '/admin' : '/app (Personal Account Only)'}
+      showReset={dirty}
+      onReset={reset}
+    >
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-ink">ERP Command Header & Ctrl+K</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setPaletteOpen((p) => !p);
+                onStepHint?.(1);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-line-strong bg-surface-soft text-[10.5px] font-bold text-ink"
+            >
+              <Command className="w-3 h-3 text-accent" />
+              <span>{paletteOpen ? 'Close Ctrl+K' : 'Open Ctrl+K'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRemindersSent(true);
+                onStepHint?.(2);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-brand-ink text-[10.5px] font-bold"
+            >
+              <Mail className="w-3 h-3" />
+              <span>{remindersSent ? 'Sent 1 reminder' : 'Send 12h reminders (1)'}</span>
+            </button>
+          </div>
+        </div>
+
+        {paletteOpen && (
+          <div className="p-2.5 rounded-lg bg-surface-soft border border-brand space-y-1 text-[10.5px]">
+            <div className="font-mono text-ink-muted">Search: "BS-SHP" or "Solar"...</div>
+            <div className="font-semibold text-accent">Jump: /admin/shipments | /admin/payouts | /admin/ledger</div>
+          </div>
+        )}
+
+        {remindersSent && (
+          <div className="status-success rounded-lg border px-2.5 py-1.5 text-[10.5px] font-semibold">
+            Sent 1 reminder email via Resend. Hourly pg_cron also sweeps automatically every hour.
+          </div>
+        )}
+      </div>
+
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep >= 3)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-ink">Admin vs Customer Portal Isolation</span>
+          <div className="inline-flex rounded-lg bg-surface-soft p-0.5 border border-line">
+            <button
+              type="button"
+              onClick={() => {
+                setPortalMode('admin');
+                onStepHint?.(3);
+              }}
+              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                portalMode === 'admin' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
+              }`}
+            >
+              Admin (/admin)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPortalMode('customer');
+                onStepHint?.(3);
+              }}
+              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                portalMode === 'customer' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
+              }`}
+            >
+              Customer (/app)
+            </button>
+          </div>
+        </div>
+        <div className="text-[10.5px] text-ink-muted">
+          {portalMode === 'admin'
+            ? 'Shows all client requests, quotes, orders, payouts, and SLA alerts according to your RBAC role.'
+            : 'Strictly shows ONLY your own personal orders. Client records are hidden and staff can never accept or decline quotes for clients.'}
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 12. B2B CRM PIPELINE, KANBAN & CSV LEAD IMPORT */
+const CrmPipelineLeadsSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [leadStage, setLeadStage] = useState<'new_lead' | 'contacted' | 'quote_sent'>('new_lead');
+  const [csvImported, setCsvImported] = useState(false);
+
+  const dirty = leadStage !== 'new_lead' || csvImported;
+  const reset = () => {
+    setLeadStage('new_lead');
+    setCsvImported(false);
+  };
+
+  const probLabel = leadStage === 'new_lead' ? '10%' : leadStage === 'contacted' ? '25%' : '60%';
+  const weightedNgn =
+    leadStage === 'new_lead'
+      ? 'NGN 1,500,000'
+      : leadStage === 'contacted'
+      ? 'NGN 3,750,000'
+      : 'NGN 9,000,000';
+
+  return (
+    <DeviceFrame viewport={viewport} routeLabel="/admin/crm" showReset={dirty} onReset={reset}>
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-ink">Lagos Solar Distributions Ltd</div>
+            <div className="text-[10.5px] text-ink-muted">
+              Hot (Score 88) | Ikeja, Lagos | Est. Deal: NGN 15,000,000
+            </div>
+          </div>
+          <StatusBadge tone="warning" label={`Weighted: ${weightedNgn} (${probLabel})`} />
+        </div>
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {(
+            [
+              ['new_lead', 'New Lead (10%)'],
+              ['contacted', 'Contacted (25%)'],
+              ['quote_sent', 'Quote Sent (60%)'],
+            ] as const
+          ).map(([st, lbl]) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => {
+                setLeadStage(st);
+                onStepHint?.(1);
+              }}
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border ${
+                leadStage === st
+                  ? 'bg-brand text-brand-ink border-brand'
+                  : 'bg-surface-soft text-ink border-line'
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={`bg-surface rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${ringFor(activeStep >= 2)}`}>
+        <div className="space-y-0.5">
+          <div className="inline-flex items-center gap-1.5 font-bold text-ink">
+            <Target className="w-3.5 h-3.5 text-accent" />
+            <span>CSV Lead Import & Auto-Dedupe</span>
+          </div>
+          <div className="text-[10.5px] text-ink-muted">
+            {csvImported
+              ? 'Imported 250 Lagos/Ogun leads (0 duplicates created) + scheduled follow-up tasks.'
+              : 'Upload besideshop_master_leads.csv to score, tag, and assign sales tasks.'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setCsvImported(true);
+            onStepHint?.(2);
+          }}
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+        >
+          <Upload className="w-3 h-3" />
+          <span>{csvImported ? 'Imported cleanly' : 'Simulate CSV import'}</span>
+        </button>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 13. ACCOUNTS PAYABLE, FACTORY PAYOUTS, 2025 WHT & TRUE ORDER MARGIN */
+const PayoutsApWhtSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [hasTin, setHasTin] = useState(true);
+  const [approved, setApproved] = useState(false);
+
+  const dirty = !hasTin || approved;
+  const reset = () => {
+    setHasTin(true);
+    setApproved(false);
+  };
+
+  const whtRate = hasTin ? '2%' : '4% (2x No-TIN Penalty)';
+  const whtDeducted = hasTin ? 'NGN 30,000' : 'NGN 60,000';
+  const netPayable = hasTin ? 'NGN 1,470,000' : 'NGN 1,440,000';
+
+  return (
+    <DeviceFrame viewport={viewport} routeLabel="/admin/payouts" showReset={dirty} onReset={reset}>
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep <= 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="font-mono font-bold text-accent">BS-AP-100012</span>
+            <span className="font-bold text-ink"> | Port Clearing Agent Bill</span>
+          </div>
+          <StatusBadge tone="danger" label=">= NGN 1M -> Owner Approval Required" />
+        </div>
+
+        <div className="p-2.5 rounded-lg bg-surface-soft border border-line space-y-1 text-[10.5px]">
+          <div className="flex justify-between">
+            <span className="text-ink-muted">Gross Bill Amount</span>
+            <span className="font-mono font-bold text-ink">NGN 1,500,000</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-ink-muted">Nigerian 2025 WHT ({whtRate})</span>
+            <span className="font-mono font-bold text-accent">- {whtDeducted}</span>
+          </div>
+          <div className="flex justify-between pt-1 border-t border-line font-bold text-ink">
+            <span>Net Cash Payable to Vendor</span>
+            <span className="font-mono">{netPayable}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={hasTin}
+              onChange={(e) => {
+                setHasTin(e.target.checked);
+                onStepHint?.(1);
+              }}
+              className="w-3.5 h-3.5 accent-[#2A238C]"
+            />
+            <span>Vendor TIN verified on file</span>
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setApproved(true);
+              onStepHint?.(2);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            <CheckCircle2 className="w-3 h-3" />
+            <span>{approved ? 'Owner Approved -> Ready to Disburse' : 'Approve as Owner'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className={`bg-surface rounded-xl border p-2.5 text-[10.5px] text-ink-muted flex flex-wrap items-center justify-between gap-2 ${ringFor(activeStep >= 3)}`}>
+        <span>True Margin = Confirmed Inflow - Booked AP Costs - Realized FX Diff</span>
+        <span className="font-mono font-bold text-ink">WHT due 21st next month</span>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 14. MASTER SHIPMENTS, LANDED COST APPORTIONMENT & IMPORT CLEARANCE */
+const ShipmentsCustomsSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [driver, setDriver] = useState<'cbm' | 'fob_value'>('cbm');
+  const [broadcastDone, setBroadcastDone] = useState(false);
+
+  const dirty = driver !== 'cbm' || broadcastDone;
+  const reset = () => {
+    setDriver('cbm');
+    setBroadcastDone(false);
+  };
+
+  return (
+    <DeviceFrame viewport={viewport} routeLabel="/admin/shipments" showReset={dirty} onReset={reset}>
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep === 0 || activeStep === 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Ship className="w-3.5 h-3.5 text-accent" />
+            <span className="font-mono font-bold text-ink">BS-SHP-100001</span>
+            <StatusBadge tone="warning" label="1 free day left before demurrage" />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setBroadcastDone(true);
+              onStepHint?.(1);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-brand text-brand-ink text-[10.5px] font-bold"
+          >
+            {broadcastDone ? 'Broadcasted to 3 orders' : 'Broadcast stage (3 orders)'}
+          </button>
+        </div>
+        <div className="text-[10.5px] text-ink-muted flex flex-wrap gap-2">
+          <span className="inline-flex items-center gap-1">
+            <Anchor className="w-3 h-3 text-accent" />
+            Import docs: Form M, PAAR, Customs SGD, CCVO, Marine Insurance, SONCAP/NAFDAC
+          </span>
+        </div>
+      </div>
+
+      <div className={`bg-surface rounded-xl border p-3 space-y-2 ${ringFor(activeStep >= 2)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+            <Calculator className="w-3.5 h-3.5 text-accent" />
+            <span>Zero-Drift Landed Cost Pool: NGN 2,400,000</span>
+          </span>
+          <div className="inline-flex rounded-lg bg-surface-soft p-0.5 border border-line">
+            <button
+              type="button"
+              onClick={() => {
+                setDriver('cbm');
+                onStepHint?.(2);
+              }}
+              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                driver === 'cbm' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
+              }`}
+            >
+              By CBM
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDriver('fob_value');
+                onStepHint?.(2);
+              }}
+              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                driver === 'fob_value' ? 'bg-brand text-brand-ink' : 'text-ink-muted'
+              }`}
+            >
+              By FOB Value
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-[10.5px] font-mono">
+          <div className="p-2 rounded-lg bg-surface-soft border border-line">
+            <div className="text-ink-muted">BS-ORD-100021 (3.0 CBM)</div>
+            <div className="font-bold text-ink">
+              {driver === 'cbm' ? 'NGN 1,440,000' : 'NGN 1,000,000'}
+            </div>
+          </div>
+          <div className="p-2 rounded-lg bg-surface-soft border border-line">
+            <div className="text-ink-muted">BS-ORD-100024 (2.0 CBM)</div>
+            <div className="font-bold text-ink">
+              {driver === 'cbm' ? 'NGN 960,000' : 'NGN 1,400,000'}
+            </div>
+          </div>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 15. IMMUTABLE DOUBLE-ENTRY GENERAL LEDGER & PERIOD LOCKS */
+const GeneralLedgerSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [synced, setSynced] = useState(false);
+  const [periodLocked, setPeriodLocked] = useState(false);
+
+  const dirty = synced || periodLocked;
+  const reset = () => {
+    setSynced(false);
+    setPeriodLocked(false);
+  };
+
+  return (
+    <DeviceFrame viewport={viewport} routeLabel="/admin/ledger" showReset={dirty} onReset={reset}>
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep <= 1)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+            <Scale className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Trial Balance (NGN)</span>
+          </span>
+          <StatusBadge tone="success" label="Debits === Credits (Zero Drift)" />
+        </div>
+
+        <div className="p-2.5 rounded-lg bg-surface-soft border border-line font-mono text-[10.5px] space-y-1">
+          <div className="flex justify-between">
+            <span className="text-ink">1010-NGN Cash at Bank</span>
+            <span className="font-bold text-ink">Dr {synced ? 'NGN 12,760,000' : 'NGN 0'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-ink">4010-NGN Procurement Revenue</span>
+            <span className="font-bold text-ink">Cr {synced ? 'NGN 12,760,000' : 'NGN 0'}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSynced(true);
+              onStepHint?.(0);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[10.5px] font-bold"
+          >
+            <Landmark className="w-3 h-3" />
+            <span>{synced ? 'Synced Payments & AP' : 'Sync Payments & AP'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPeriodLocked((p) => !p);
+              onStepHint?.(3);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line-strong bg-surface-soft text-[10.5px] font-bold text-ink"
+          >
+            <Lock className="w-3 h-3 text-accent" />
+            <span>{periodLocked ? '2026-11 Locked (Owner)' : 'Lock 2026-11 Period'}</span>
+          </button>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
+/* 16. STAFF SECURITY & TOTP TWO-FACTOR MFA */
+const SecurityStaffMfaSim: React.FC<{
+  activeStep: number;
+  viewport: PreviewViewport;
+  onStepHint?: (idx: number) => void;
+}> = ({ activeStep, viewport, onStepHint }) => {
+  const [aal2, setAal2] = useState(false);
+
+  const dirty = aal2;
+  const reset = () => setAal2(false);
+
+  return (
+    <DeviceFrame viewport={viewport} routeLabel="/admin/security" showReset={dirty} onReset={reset}>
+      <div className={`bg-surface rounded-xl border p-3 space-y-2.5 ${ringFor(activeStep >= 0)}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+            {aal2 ? (
+              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            ) : (
+              <ShieldAlert className="w-4 h-4 text-amber-500" />
+            )}
+            <span>Staff Session Assurance</span>
+          </span>
+          <StatusBadge
+            tone={aal2 ? 'success' : 'warning'}
+            label={aal2 ? 'AAL2 (MFA Verified)' : 'AAL1 (Standard Session)'}
+          />
+        </div>
+        <p className="text-[10.5px] text-ink-muted">
+          {aal2
+            ? 'Authenticator app active. Vault reveals, AP approvals, and General Ledger sessions are protected with 2FA.'
+            : 'Scan the TOTP QR code with Google Authenticator, Authy, or 1Password and enter the 6-digit code.'}
+        </p>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setAal2((v) => !v);
+              onStepHint?.(1);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-brand-ink text-[11px] font-bold"
+          >
+            <KeyRound className="w-3 h-3" />
+            <span>{aal2 ? 'Verified (Reset demo)' : 'Verify 6-digit TOTP -> AAL2'}</span>
+          </button>
+        </div>
+      </div>
+    </DeviceFrame>
+  );
+};
+
 export const AdminGuideSimulator: React.FC<AdminGuideSimulatorProps> = ({
   id,
   activeStep,
@@ -1476,6 +2074,10 @@ export const AdminGuideSimulator: React.FC<AdminGuideSimulatorProps> = ({
   onStepHint,
 }) => {
   switch (id) {
+    case 'erp-command-portal-isolation':
+      return <ErpCommandPortalSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'crm-pipeline-leads':
+      return <CrmPipelineLeadsSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'requests-inquiries':
       return <RequestsInquiriesSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'quotes-margins':
@@ -1484,8 +2086,14 @@ export const AdminGuideSimulator: React.FC<AdminGuideSimulatorProps> = ({
       return <PaymentsReceiptsSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'invoices-nrs-tax':
       return <InvoicesNrsTaxSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'payouts-ap-wht-margin':
+      return <PayoutsApWhtSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'general-ledger-statements':
+      return <GeneralLedgerSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'orders-milestones-tracking':
       return <OrdersMilestonesSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'shipments-customs-landed-cost':
+      return <ShipmentsCustomsSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'samples-qc-videos':
       return <SamplesQcVideosSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'chat-video-clips':
@@ -1494,6 +2102,8 @@ export const AdminGuideSimulator: React.FC<AdminGuideSimulatorProps> = ({
       return <SuppliersVaultSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'kyb-verification':
       return <KybVerificationSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
+    case 'security-staff-mfa':
+      return <SecurityStaffMfaSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
     case 'pricing-analytics-staff-audit':
       return <PricingStaffAuditSim activeStep={activeStep} viewport={viewport} onStepHint={onStepHint} />;
   }
