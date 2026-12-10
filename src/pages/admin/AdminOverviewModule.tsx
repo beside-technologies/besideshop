@@ -168,6 +168,10 @@ export const AdminOverviewPage: React.FC = () => {
         shipRes.error &&
           /relation .*master_shipments.* does not exist|schema cache/i.test(shipRes.error.message)
       );
+      const chatReminderNeedsMigration = Boolean(
+        recentMsgsRes.error &&
+          /reminder_email_sent_at|does not exist|schema cache/i.test(recentMsgsRes.error.message)
+      );
 
       return {
         requests: (reqRes.data as RequestRow[]) ?? [],
@@ -181,6 +185,7 @@ export const AdminOverviewPage: React.FC = () => {
         portShipments: shipNeedsMigration ? [] : ((shipRes.data as MasterShipmentRow[]) ?? []),
         recentMessages: recentMsgsRes.error ? [] : ((recentMsgsRes.data as MessageRow[]) ?? []),
         crmNeedsMigration,
+        chatReminderNeedsMigration,
       };
     },
   });
@@ -383,6 +388,7 @@ export const AdminOverviewPage: React.FC = () => {
         return;
       }
       const res = (data as {
+        threadsChecked?: number;
         emailsSent?: number;
         alreadyRepliedMarked?: number;
         failed?: number;
@@ -394,6 +400,11 @@ export const AdminOverviewPage: React.FC = () => {
         setReminderFeedback({
           tone: 'danger',
           text: `Sent ${res.emailsSent ?? 0}, failed ${res.failed}: ${(res.errors ?? []).join(' | ')}`,
+        });
+      } else if ((res.emailsSent ?? 0) === 0) {
+        setReminderFeedback({
+          tone: 'success',
+          text: `Checked ${res.threadsChecked ?? 0} thread(s): 0 pending 12-hour reminder emails right now (${res.alreadyRepliedMarked ?? 0} already-replied threads cleared).`,
         });
       } else {
         setReminderFeedback({
@@ -429,7 +440,7 @@ export const AdminOverviewPage: React.FC = () => {
     );
   }
 
-  const { requests, orders, crmNeedsMigration } = overviewQuery.data;
+  const { requests, orders, crmNeedsMigration, chatReminderNeedsMigration } = overviewQuery.data;
 
   return (
     <div className="space-y-6">
@@ -455,6 +466,27 @@ export const AdminOverviewPage: React.FC = () => {
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
           </Button>
+          {canTriggerChatReminders && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={sendingReminders}
+              onClick={() => void handleSendPendingChatReminders()}
+              className="gap-1.5 !min-h-[36px] !px-3 !py-1.5 !text-xs"
+            >
+              {sendingReminders ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Mail className="w-3.5 h-3.5" />
+              )}
+              <span>
+                Send 12h reminders
+                {stats.waitingChatReminderThreads > 0
+                  ? ` (${stats.waitingChatReminderThreads})`
+                  : ''}
+              </span>
+            </Button>
+          )}
           {canManageCrm && (
             <Link
               to="/admin/crm?view=import"
@@ -477,6 +509,18 @@ export const AdminOverviewPage: React.FC = () => {
                 Run <code className="font-mono">supabase/migrations/202612100001_phase16_erp_crm.sql</code> in your Supabase SQL Editor to activate CRM leads, pipeline stages, CSV imports, and follow-up tasks.
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {chatReminderNeedsMigration && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-start gap-2.5 text-sm">
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+          <div>
+            <div className="font-bold text-ink">Chat reminder database column pending</div>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Run <code className="font-mono">supabase/migrations/202612050008_chat_email_reminders.sql</code> in Supabase SQL Editor to add <code className="font-mono">messages.reminder_email_sent_at</code>.
+            </p>
           </div>
         </div>
       )}
