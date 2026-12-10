@@ -27,6 +27,7 @@ import { CRM_ACTIVE_STAGES, computeWeightedPipeline } from '../../lib/crm.ts';
 import type {
   CrmLeadRow,
   CrmTaskRow,
+  ExpenditureRequestRow,
   KybSubmissionRow,
   OrderRow,
   PaymentRow,
@@ -47,6 +48,7 @@ export const AdminOverviewPage: React.FC = () => {
   const { staffRole, staffMember } = useAuth();
 
   const canReadPayments = hasAdminPermission(staffRole, 'payments:read');
+  const canReadPayouts = hasAdminPermission(staffRole, 'payouts:read');
   const canReadKyb = hasAdminPermission(staffRole, 'kyb:read');
   const canReadCrm = hasAdminPermission(staffRole, 'crm:read');
   const canManageCrm = hasAdminPermission(staffRole, 'crm:manage');
@@ -57,53 +59,61 @@ export const AdminOverviewPage: React.FC = () => {
       const supabase = getSupabaseClient();
       if (!supabase) throw new Error('Supabase client is not configured.');
 
-      const [reqRes, inqRes, ordRes, payRes, kybRes, crmLeadsRes, crmTasksRes] = await Promise.all([
-        supabase
-          .from('requests')
-          .select('id, reference, title, category, delivery_city, status, created_at')
-          .order('created_at', { ascending: false })
-          .limit(250),
-        supabase
-          .from('public_inquiries')
-          .select('id, reference, full_name, product_name, status, converted_request_id, created_at')
-          .eq('status', 'new')
-          .order('created_at', { ascending: false })
-          .limit(100),
-        supabase
-          .from('orders')
-          .select('id, reference, status, currency, snapshot_total_minor, delivery_city, created_at')
-          .order('created_at', { ascending: false })
-          .limit(250),
-        canReadPayments
-          ? supabase
-              .from('payments')
-              .select('id, order_id, currency, confirmed_amount_minor, submitted_amount_minor, status, created_at')
-              .order('created_at', { ascending: false })
-              .limit(300)
-          : Promise.resolve({ data: [], error: null }),
-        canReadKyb
-          ? supabase
-              .from('kyb_submissions')
-              .select('id, status, created_at')
-              .eq('status', 'pending')
-              .limit(100)
-          : Promise.resolve({ data: [], error: null }),
-        canReadCrm
-          ? supabase
-              .from('crm_leads')
-              .select('*')
-              .order('lead_score', { ascending: false })
-              .limit(2500)
-          : Promise.resolve({ data: [], error: null }),
-        canReadCrm
-          ? supabase
-              .from('crm_tasks')
-              .select('*')
-              .eq('status', 'open')
-              .order('due_at', { ascending: true })
-              .limit(200)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
+      const [reqRes, inqRes, ordRes, payRes, kybRes, crmLeadsRes, crmTasksRes, apBillsRes] =
+        await Promise.all([
+          supabase
+            .from('requests')
+            .select('id, reference, title, category, delivery_city, status, created_at')
+            .order('created_at', { ascending: false })
+            .limit(250),
+          supabase
+            .from('public_inquiries')
+            .select('id, reference, full_name, product_name, status, converted_request_id, created_at')
+            .eq('status', 'new')
+            .order('created_at', { ascending: false })
+            .limit(100),
+          supabase
+            .from('orders')
+            .select('id, reference, status, currency, snapshot_total_minor, delivery_city, created_at')
+            .order('created_at', { ascending: false })
+            .limit(250),
+          canReadPayments
+            ? supabase
+                .from('payments')
+                .select('id, order_id, currency, confirmed_amount_minor, submitted_amount_minor, status, created_at')
+                .order('created_at', { ascending: false })
+                .limit(300)
+            : Promise.resolve({ data: [], error: null }),
+          canReadKyb
+            ? supabase
+                .from('kyb_submissions')
+                .select('id, status, created_at')
+                .eq('status', 'pending')
+                .limit(100)
+            : Promise.resolve({ data: [], error: null }),
+          canReadCrm
+            ? supabase
+                .from('crm_leads')
+                .select('*')
+                .order('lead_score', { ascending: false })
+                .limit(2500)
+            : Promise.resolve({ data: [], error: null }),
+          canReadCrm
+            ? supabase
+                .from('crm_tasks')
+                .select('*')
+                .eq('status', 'open')
+                .order('due_at', { ascending: true })
+                .limit(200)
+            : Promise.resolve({ data: [], error: null }),
+          canReadPayouts
+            ? supabase
+                .from('expenditure_requests')
+                .select('id, status, requires_owner_approval, wht_remittance_status, wht_due_date, wht_amount_minor')
+                .in('status', ['pending_approval', 'approved', 'partially_paid', 'paid'])
+                .limit(300)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
 
       if (reqRes.error) throw new Error(reqRes.error.message);
       if (ordRes.error) throw new Error(ordRes.error.message);
@@ -111,6 +121,10 @@ export const AdminOverviewPage: React.FC = () => {
       const crmNeedsMigration = Boolean(
         crmLeadsRes.error &&
           /relation .*crm_leads.* does not exist|schema cache/i.test(crmLeadsRes.error.message)
+      );
+      const apNeedsMigration = Boolean(
+        apBillsRes.error &&
+          /relation .*expenditure_requests.* does not exist|schema cache/i.test(apBillsRes.error.message)
       );
 
       return {
@@ -121,6 +135,7 @@ export const AdminOverviewPage: React.FC = () => {
         pendingKyb: (kybRes.data as KybSubmissionRow[]) ?? [],
         crmLeads: crmNeedsMigration ? [] : ((crmLeadsRes.data as CrmLeadRow[]) ?? []),
         crmTasks: crmNeedsMigration ? [] : ((crmTasksRes.data as CrmTaskRow[]) ?? []),
+        apBills: apNeedsMigration ? [] : ((apBillsRes.data as ExpenditureRequestRow[]) ?? []),
         crmNeedsMigration,
       };
     },
@@ -209,6 +224,37 @@ export const AdminOverviewPage: React.FC = () => {
         actionLabel: 'Open CRM tasks',
         to: '/admin/crm?view=tasks',
       });
+    }
+    if (canReadPayouts) {
+      const pendingOwnerBills = data.apBills.filter(
+        (b) => b.status === 'pending_approval' && b.requires_owner_approval
+      );
+      if (pendingOwnerBills.length > 0) {
+        alerts.push({
+          id: 'sla-ap-owner',
+          tone: 'danger',
+          title: `${pendingOwnerBills.length} high-value payout ${pendingOwnerBills.length === 1 ? 'bill awaits' : 'bills await'} Owner approval`,
+          detail: 'Meets or exceeds the Owner governance threshold. Review supporting invoice proofs in Payouts.',
+          actionLabel: 'Review payouts',
+          to: '/admin/payouts',
+        });
+      }
+      const dueWhtBills = data.apBills.filter(
+        (b) =>
+          b.wht_remittance_status === 'pending' &&
+          b.wht_due_date &&
+          new Date(b.wht_due_date).getTime() - nowMs < 7 * 86_400_000
+      );
+      if (dueWhtBills.length > 0) {
+        alerts.push({
+          id: 'sla-wht-due',
+          tone: 'warning',
+          title: `${dueWhtBills.length} deducted WHT ${dueWhtBills.length === 1 ? 'bill is' : 'bills are'} due or overdue (21st deadline)`,
+          detail: 'Remit deducted Withholding Tax to NRS/FIRS and record the remittance reference.',
+          actionLabel: 'Open WHT ledger',
+          to: '/admin/payouts',
+        });
+      }
     }
 
     return {

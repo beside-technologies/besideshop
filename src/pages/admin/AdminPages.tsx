@@ -38,6 +38,7 @@ import { AdminNrsTaxProfileCard } from './AdminNrsTaxProfileCard.tsx';
 
 export { AdminOverviewPage } from './AdminOverviewModule.tsx';
 export { AdminCrmPage } from './AdminCrmModule.tsx';
+export { AdminPayoutsPage } from './AdminPayoutsModule.tsx';
 export { AdminQueuePage, AdminRequestDetailPage } from './AdminRequestsModule.tsx';
 export { AdminSuppliersPage } from './AdminSuppliersModule.tsx';
 export { AdminOrdersPage, AdminOrderDetailPage } from './AdminOrdersModule.tsx';

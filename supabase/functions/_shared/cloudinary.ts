@@ -9,7 +9,8 @@ export type UploadPurpose =
   | 'inspection_evidence'
   | 'invoice_pdf'
   | 'receipt_pdf'
-  | 'chat_attachment';
+  | 'chat_attachment'
+  | 'expenditure_document';
 
 export type CloudinaryResourceType = 'image' | 'raw' | 'video';
 
@@ -79,6 +80,12 @@ export const UPLOAD_PURPOSE_POLICIES: Record<UploadPurpose, PurposePolicy> = {
     maxBytes: 10 * 1024 * 1024,
     allowedMimeTypes: [...DOC_MIMES],
     allowedFormats: ['pdf'],
+    staffOnlyRoles: ['owner', 'admin', 'finance'],
+  },
+  expenditure_document: {
+    maxBytes: 10 * 1024 * 1024,
+    allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES],
+    allowedFormats: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
     staffOnlyRoles: ['owner', 'admin', 'finance'],
   },
 };

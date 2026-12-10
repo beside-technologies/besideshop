@@ -59,6 +59,7 @@ const AdminLayout = lazyNamed(() => import('./layouts/AdminLayout.tsx'), 'AdminL
 const loadAdminPages = () => import('./pages/admin/AdminPages.tsx');
 const AdminOverviewPage = lazyNamed(loadAdminPages, 'AdminOverviewPage');
 const AdminCrmPage = lazyNamed(loadAdminPages, 'AdminCrmPage');
+const AdminPayoutsPage = lazyNamed(loadAdminPages, 'AdminPayoutsPage');
 const AdminQueuePage = lazyNamed(loadAdminPages, 'AdminQueuePage');
 const AdminRequestDetailPage = lazyNamed(loadAdminPages, 'AdminRequestDetailPage');
 const AdminOrdersPage = lazyNamed(loadAdminPages, 'AdminOrdersPage');
@@ -163,6 +164,7 @@ export default function App() {
                     <Route path="orders/:reference" element={<AdminOrderDetailPage />} />
                     <Route path="analytics" element={<AdminAnalyticsPage />} />
                     <Route path="payments" element={<AdminPaymentsPage />} />
+                    <Route path="payouts" element={<AdminPayoutsPage />} />
                     <Route path="verifications" element={<AdminVerificationsPage />} />
                     <Route path="suppliers" element={<AdminSuppliersPage />} />
                     <Route path="pricing" element={<AdminPricingPage />} />

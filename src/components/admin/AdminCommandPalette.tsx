@@ -9,6 +9,7 @@ import {
   Command,
   CreditCard,
   FileClock,
+  Landmark,
   LayoutDashboard,
   Loader2,
   Package,
@@ -107,6 +108,15 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({
         to: '/admin/payments',
         icon: CreditCard,
         keywords: 'finance bank transfer nrs irn receipts invoices',
+      },
+      {
+        id: 'nav-payouts',
+        group: 'Navigation',
+        title: 'Payouts, AP & WHT',
+        subtitle: 'Factory payouts, approvals, Nigerian WHT, FX & order margin',
+        to: '/admin/payouts',
+        icon: Landmark,
+        keywords: 'ap accounts payable factory deposit wht margin fx threshold',
       },
       {
         id: 'nav-suppliers',

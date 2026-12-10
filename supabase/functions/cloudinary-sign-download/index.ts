@@ -15,7 +15,8 @@ type DownloadSourceTable =
   | 'kyb_documents'
   | 'payments'
   | 'invoices'
-  | 'receipts';
+  | 'receipts'
+  | 'expenditure_documents';
 
 interface SignDownloadBody {
   table: DownloadSourceTable;
@@ -31,6 +32,7 @@ const ALLOWED_TABLES: readonly DownloadSourceTable[] = [
   'payments',
   'invoices',
   'receipts',
+  'expenditure_documents',
 ];
 
 Deno.serve(async (req: Request) => {

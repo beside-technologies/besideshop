@@ -734,3 +734,164 @@ export interface CrmTaskRow {
   created_at: string;
   updated_at: string;
 }
+
+export type PayoutCategory =
+  | 'factory_deposit'
+  | 'factory_balance'
+  | 'air_sea_freight'
+  | 'customs_clearing'
+  | 'local_delivery'
+  | 'inspection_qc'
+  | 'staff_reimbursement'
+  | 'office_operations'
+  | 'marketing_spend'
+  | 'tax_remittance'
+  | 'other';
+
+export type PayeeType =
+  | 'foreign_factory'
+  | 'local_vendor'
+  | 'freight_forwarder'
+  | 'customs_broker'
+  | 'staff'
+  | 'tax_authority';
+
+export type ExpenditureCurrency = 'NGN' | 'USD' | 'CNY' | 'GBP' | 'EUR';
+
+export type WhtCategory =
+  | 'foreign_supplier_import'
+  | 'direct_manufacturer_goods'
+  | 'third_party_goods_supply'
+  | 'general_services_resident'
+  | 'professional_consultancy_resident'
+  | 'professional_consultancy_non_resident'
+  | 'staff_reimbursement'
+  | 'exempt_small_business_under_2m';
+
+export type ExpenditureStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'partially_paid'
+  | 'paid'
+  | 'rejected'
+  | 'voided';
+
+export type WhtRemittanceStatus = 'not_applicable' | 'pending' | 'remitted';
+
+export type ExpenditurePaymentMethod =
+  | 'bank_transfer'
+  | 'wire_swift'
+  | 'domiciliary_transfer'
+  | 'fx_bureau'
+  | 'card'
+  | 'cash';
+
+export type ExpenditureDocKind =
+  | 'vendor_invoice'
+  | 'proforma'
+  | 'payout_receipt'
+  | 'reimbursement_receipt'
+  | 'wht_remittance_receipt'
+  | 'other';
+
+export interface FinanceGovernanceSettingsRow {
+  id: number;
+  owner_approval_threshold_ngn_minor: number;
+  require_proof_for_disbursement: boolean;
+  company_is_small_business: boolean;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExpenditureRequestRow {
+  id: string;
+  reference: string;
+  title: string;
+  description: string;
+  payout_category: PayoutCategory;
+  order_id: string | null;
+  supplier_id: string | null;
+  payee_type: PayeeType;
+  payee_name: string;
+  payee_tin: string | null;
+  payee_rc_number: string | null;
+  payee_bank_name: string;
+  payee_account_number: string;
+  payee_account_name: string;
+  vendor_invoice_number: string | null;
+  vendor_nrs_irn: string | null;
+  due_date: string | null;
+  currency: ExpenditureCurrency;
+  amount_gross_minor: number;
+  fx_rate_to_ngn_scaled: number;
+  booked_ngn_gross_minor: number;
+  wht_category: WhtCategory;
+  wht_rate_bps: number;
+  wht_no_tin_doubled: boolean;
+  wht_amount_minor: number;
+  wht_exemption_reason: string;
+  net_payout_minor: number;
+  booked_ngn_net_minor: number;
+  amount_paid_minor: number;
+  wht_remittance_status: WhtRemittanceStatus;
+  wht_due_date: string | null;
+  wht_remitted_at: string | null;
+  wht_remittance_reference: string | null;
+  requires_owner_approval: boolean;
+  status: ExpenditureStatus;
+  created_by: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  approval_note: string | null;
+  owner_self_approved: boolean;
+  rejected_by: string | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  voided_by: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExpenditurePaymentRow {
+  id: string;
+  request_id: string;
+  idempotency_key: string;
+  currency: ExpenditureCurrency;
+  amount_minor: number;
+  settlement_fx_rate_to_ngn_scaled: number;
+  booked_ngn_share_minor: number;
+  settlement_ngn_minor: number;
+  realized_fx_diff_minor: number;
+  payment_method: ExpenditurePaymentMethod;
+  payment_reference: string;
+  source_bank_account_label: string;
+  paid_at: string;
+  paid_by: string;
+  notes: string;
+  is_voided: boolean;
+  voided_by: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExpenditureDocumentRow {
+  id: string;
+  request_id: string;
+  payment_id: string | null;
+  doc_kind: ExpenditureDocKind;
+  storage_provider: 'cloudinary';
+  cloudinary_public_id: string;
+  cloudinary_resource_type: 'image' | 'raw';
+  cloudinary_delivery_type: 'authenticated';
+  original_filename: string;
+  mime_type: string;
+  byte_size: number;
+  uploaded_by: string;
+  created_at: string;
+  updated_at: string;
+}

@@ -11,7 +11,8 @@ export type UploadPurpose =
   | 'inspection_evidence'
   | 'invoice_pdf'
   | 'receipt_pdf'
-  | 'chat_attachment';
+  | 'chat_attachment'
+  | 'expenditure_document';
 
 export type DownloadSourceTable =
   | 'attachments'
@@ -20,7 +21,8 @@ export type DownloadSourceTable =
   | 'kyb_documents'
   | 'payments'
   | 'invoices'
-  | 'receipts';
+  | 'receipts'
+  | 'expenditure_documents';
 
 const SignedUploadResponseSchema = z.object({
   uploadUrl: z.string().url(),
@@ -118,6 +120,11 @@ const CLIENT_LIMITS: Record<
     maxBytes: 10 * 1024 * 1024,
     mimes: ['application/pdf'],
     extensions: ['pdf'],
+  },
+  expenditure_document: {
+    maxBytes: 10 * 1024 * 1024,
+    mimes: [...IMAGE_AND_PDF_MIMES],
+    extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
   },
 };
 

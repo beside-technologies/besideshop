@@ -23,7 +23,11 @@ export type AdminPermission =
   | 'audit:read'
   | 'messages:reply'
   | 'crm:read'
-  | 'crm:manage';
+  | 'crm:manage'
+  | 'payouts:read'
+  | 'payouts:manage'
+  | 'payouts:disburse'
+  | 'payouts:governance';
 
 export interface StaffRoleDefinition {
   role: StaffRole;
@@ -62,6 +66,10 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'messages:reply',
       'crm:read',
       'crm:manage',
+      'payouts:read',
+      'payouts:manage',
+      'payouts:disburse',
+      'payouts:governance',
     ],
   },
   admin: {
@@ -89,6 +97,8 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'messages:reply',
       'crm:read',
       'crm:manage',
+      'payouts:read',
+      'payouts:manage',
     ],
   },
   sourcing_agent: {
@@ -128,6 +138,9 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'audit:read',
       'messages:reply',
       'crm:read',
+      'payouts:read',
+      'payouts:manage',
+      'payouts:disburse',
     ],
   },
   compliance: {
@@ -169,6 +182,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
   '/admin/orders': 'orders:read',
   '/admin/analytics': 'orders:read',
   '/admin/payments': 'payments:read',
+  '/admin/payouts': 'payouts:read',
   '/admin/verifications': 'kyb:read',
   '/admin/suppliers': 'suppliers:read',
   '/admin/pricing': 'pricing:read',

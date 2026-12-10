@@ -9,6 +9,7 @@ import {
   Command,
   CreditCard,
   FileClock,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -63,6 +64,7 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     section: 'Finance',
     items: [
       { to: '/admin/payments', label: 'Payments & Banks', icon: CreditCard },
+      { to: '/admin/payouts', label: 'Payouts, AP & WHT', icon: Landmark },
       { to: '/admin/pricing', label: 'Pricing settings', icon: SlidersHorizontal },
     ],
   },

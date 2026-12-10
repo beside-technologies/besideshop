@@ -120,6 +120,18 @@ Deno.serve(async (req: Request) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+    } else if (body.purpose === 'expenditure_document') {
+      const { data: bill } = await supabase
+        .from('expenditure_requests')
+        .select('id')
+        .eq('id', body.recordId)
+        .maybeSingle();
+      if (!bill) {
+        return new Response(JSON.stringify({ error: 'Expenditure bill not found or not accessible' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
     } else if (
       body.purpose === 'payment_proof' ||
       body.purpose === 'inspection_evidence' ||
