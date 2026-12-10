@@ -57,6 +57,8 @@ const AnalyticsPage = lazyNamed(loadAppPages, 'AnalyticsPage');
 // Admin Operations layout & workspace pages
 const AdminLayout = lazyNamed(() => import('./layouts/AdminLayout.tsx'), 'AdminLayout');
 const loadAdminPages = () => import('./pages/admin/AdminPages.tsx');
+const AdminOverviewPage = lazyNamed(loadAdminPages, 'AdminOverviewPage');
+const AdminCrmPage = lazyNamed(loadAdminPages, 'AdminCrmPage');
 const AdminQueuePage = lazyNamed(loadAdminPages, 'AdminQueuePage');
 const AdminRequestDetailPage = lazyNamed(loadAdminPages, 'AdminRequestDetailPage');
 const AdminOrdersPage = lazyNamed(loadAdminPages, 'AdminOrdersPage');
@@ -153,7 +155,9 @@ export default function App() {
                       </RequireStaff>
                     }
                   >
-                    <Route index element={<AdminQueuePage />} />
+                    <Route index element={<AdminOverviewPage />} />
+                    <Route path="crm" element={<AdminCrmPage />} />
+                    <Route path="requests" element={<AdminQueuePage />} />
                     <Route path="requests/:reference" element={<AdminRequestDetailPage />} />
                     <Route path="orders" element={<AdminOrdersPage />} />
                     <Route path="orders/:reference" element={<AdminOrderDetailPage />} />

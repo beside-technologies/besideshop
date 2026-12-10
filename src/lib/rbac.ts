@@ -21,7 +21,9 @@ export type AdminPermission =
   | 'staff:read'
   | 'staff:manage'
   | 'audit:read'
-  | 'messages:reply';
+  | 'messages:reply'
+  | 'crm:read'
+  | 'crm:manage';
 
 export interface StaffRoleDefinition {
   role: StaffRole;
@@ -58,6 +60,8 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'staff:manage',
       'audit:read',
       'messages:reply',
+      'crm:read',
+      'crm:manage',
     ],
   },
   admin: {
@@ -83,6 +87,8 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'staff:read',
       'audit:read',
       'messages:reply',
+      'crm:read',
+      'crm:manage',
     ],
   },
   sourcing_agent: {
@@ -100,6 +106,8 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'pricing:read',
       'staff:read',
       'messages:reply',
+      'crm:read',
+      'crm:manage',
     ],
   },
   finance: {
@@ -119,6 +127,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'staff:read',
       'audit:read',
       'messages:reply',
+      'crm:read',
     ],
   },
   compliance: {
@@ -134,6 +143,7 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'staff:read',
       'audit:read',
       'messages:reply',
+      'crm:read',
     ],
   },
   support: {
@@ -146,12 +156,16 @@ export const STAFF_ROLE_DEFINITIONS: Record<StaffRole, StaffRoleDefinition> = {
       'pricing:read',
       'staff:read',
       'messages:reply',
+      'crm:read',
+      'crm:manage',
     ],
   },
 };
 
 export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
   '/admin': 'requests:read',
+  '/admin/requests': 'requests:read',
+  '/admin/crm': 'crm:read',
   '/admin/orders': 'orders:read',
   '/admin/analytics': 'orders:read',
   '/admin/payments': 'payments:read',

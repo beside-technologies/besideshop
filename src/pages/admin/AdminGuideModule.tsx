@@ -106,7 +106,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     title: '1. Request Queue, Multi-Item Briefs & Website Inquiries',
     summary: 'Triage Customer Requests (BS-REQ), download Excel/CSV lists, and convert Website Inquiries (BS-INQ).',
     roles: ['owner', 'admin', 'sourcing_agent', 'support'],
-    routeTo: '/admin',
+    routeTo: '/admin/requests',
     routeLabel: 'Open Request queue',
     icon: ClipboardList,
     steps: [
@@ -129,7 +129,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     title: '2. Written Quotes, Hidden Supplier Costs & Revisions',
     summary: 'Build Air and Sea quote options, record staff-only supplier costs, and issue new quote versions.',
     roles: ['owner', 'admin', 'sourcing_agent'],
-    routeTo: '/admin',
+    routeTo: '/admin/requests',
     routeLabel: 'Open Request queue',
     icon: SlidersHorizontal,
     steps: [
@@ -239,7 +239,7 @@ const PLAYBOOK_SECTIONS: readonly PlaybookSection[] = [
     title: '7. Request & Order Chat (with 50 MB Inline Video Clips)',
     summary: 'Message clients in real time, share quick product videos up to 50 MB, and rely on 12h email nudges.',
     roles: ALL_ROLES,
-    routeTo: '/admin',
+    routeTo: '/admin/requests',
     routeLabel: 'Open Request queue',
     icon: MessageSquare,
     steps: [

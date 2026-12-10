@@ -1124,7 +1124,7 @@ export const AdminRequestDetailPage: React.FC = () => {
         title="Request not found"
         description={`No customer request was found with reference ${reference || 'unknown'}.`}
         actionLabel="Back to request queue"
-        onAction={() => navigate('/admin')}
+        onAction={() => navigate('/admin/requests')}
       />
     );
   }
@@ -1149,7 +1149,7 @@ export const AdminRequestDetailPage: React.FC = () => {
       <div>
         <button
           type="button"
-          onClick={() => navigate('/admin')}
+          onClick={() => navigate('/admin/requests')}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink mb-3"
         >
           <ArrowLeft className="w-3.5 h-3.5" />

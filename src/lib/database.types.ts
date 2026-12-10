@@ -629,3 +629,108 @@ export interface PricingTierRow {
   created_at: string;
   updated_at: string;
 }
+
+export type CrmStage =
+  | 'new_lead'
+  | 'contacted'
+  | 'scoping'
+  | 'quote_sent'
+  | 'awaiting_deposit'
+  | 'active_client'
+  | 'repeat_buyer'
+  | 'lost';
+
+export type CrmPriorityTier = 'Hot' | 'Warm' | 'Standard';
+
+export type CrmLeadSource =
+  | 'manual'
+  | 'csv_import'
+  | 'public_inquiry'
+  | 'portal_sync'
+  | 'referral';
+
+export type CrmConsentBasis =
+  | 'portal_customer'
+  | 'public_inquiry'
+  | 'opt_in_form'
+  | 'corporate_role_inbox'
+  | 'referral';
+
+export type CrmActivityType =
+  | 'note'
+  | 'call'
+  | 'whatsapp'
+  | 'email'
+  | 'meeting'
+  | 'stage_change'
+  | 'system';
+
+export type CrmTaskPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type CrmTaskStatus = 'open' | 'done' | 'cancelled';
+
+export interface CrmLeadRow {
+  id: string;
+  dedupe_key: string;
+  company_name: string;
+  contact_name: string;
+  job_title: string;
+  email: string | null;
+  additional_emails: string;
+  phone: string | null;
+  whatsapp_phone: string | null;
+  website: string | null;
+  domain: string | null;
+  category: string;
+  state: string;
+  hub_city: string;
+  address: string;
+  linkedin_url: string | null;
+  maps_url: string | null;
+  stage: CrmStage;
+  priority_tier: CrmPriorityTier;
+  lead_score: number;
+  estimated_value_minor: number;
+  currency: string;
+  source: CrmLeadSource;
+  source_batch: string | null;
+  consent_basis: CrmConsentBasis;
+  email_opt_out: boolean;
+  assigned_staff_id: string | null;
+  linked_user_id: string | null;
+  linked_organization_id: string | null;
+  linked_request_id: string | null;
+  linked_inquiry_id: string | null;
+  last_contacted_at: string | null;
+  next_follow_up_at: string | null;
+  notes: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CrmActivityRow {
+  id: string;
+  lead_id: string;
+  activity_type: CrmActivityType;
+  outcome: string;
+  summary: string;
+  metadata: Record<string, unknown>;
+  actor_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CrmTaskRow {
+  id: string;
+  lead_id: string | null;
+  title: string;
+  notes: string;
+  due_at: string;
+  priority: CrmTaskPriority;
+  status: CrmTaskStatus;
+  assigned_staff_id: string | null;
+  completed_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
