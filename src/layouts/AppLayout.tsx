@@ -148,8 +148,8 @@ export const AppLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-surface-soft text-ink flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 bg-surface border-r border-line flex-col flex-shrink-0">
-        <div className="p-5 border-b border-line space-y-2.5">
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:w-64 bg-surface border-r border-line flex-col flex-shrink-0 print:hidden">
+        <div className="p-5 border-b border-line space-y-2.5 flex-shrink-0">
           <Link to="/" className="inline-block rounded-xl" aria-label="BesideShop Home">
             <BrandLogo className="h-8 w-auto" />
           </Link>
@@ -163,14 +163,14 @@ export const AppLayout: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4">
+        <div className="p-4 flex-shrink-0">
           <LinkButton to="/app/requests/new" variant="primary" className="w-full">
             <Plus className="w-4 h-4" />
             <span>Start a request</span>
           </LinkButton>
         </div>
 
-        <nav className="flex-1 px-3 space-y-1 pb-4" aria-label="Customer portal navigation">
+        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 space-y-1 pb-4" aria-label="Customer portal navigation">
           {visibleNav.map((item) => {
             const Icon = item.icon;
             const showUnread = item.to === '/app/notifications' && unreadCount > 0;
@@ -224,7 +224,7 @@ export const AppLayout: React.FC = () => {
           )}
         </nav>
 
-        <div className="p-4 border-t border-line space-y-3">
+        <div className="p-4 border-t border-line space-y-3 flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
             <Link
               to="/"

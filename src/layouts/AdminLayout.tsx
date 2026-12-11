@@ -118,8 +118,8 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-surface-soft text-ink flex flex-col lg:flex-row">
-      <aside className="hidden lg:flex lg:w-64 bg-surface border-r border-line flex-col flex-shrink-0">
-        <div className="p-5 border-b border-line space-y-2.5">
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:w-64 bg-surface border-r border-line flex-col flex-shrink-0 print:hidden">
+        <div className="p-5 border-b border-line space-y-2.5 flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
             <Link to="/" className="inline-block rounded-xl" aria-label="BesideShop Home">
               <BrandLogo className="h-8 w-auto" />
@@ -141,7 +141,7 @@ export const AdminLayout: React.FC = () => {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-4" aria-label="Admin navigation">
+        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4" aria-label="Admin navigation">
           {visibleGroups.map((group) => (
             <div key={group.section} className="space-y-1">
               <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
@@ -181,7 +181,7 @@ export const AdminLayout: React.FC = () => {
           </div>
         </nav>
 
-        <div className="p-4 border-t border-line space-y-3">
+        <div className="p-4 border-t border-line space-y-3 flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
             <Link
               to="/"
